@@ -42,7 +42,7 @@ partial class Reader
     Dictionary<int, BitmapSource> cache = new Dictionary<int, BitmapSource>();
     Book book;
     int pos, part, expanded = 0, version = 0;
-    bool sidebar = true, full = false, busy = false, pending = false, seeking = false, dragging = false, went = false;
+    bool sidebar = false, full = false, busy = false, pending = false, seeking = false, dragging = false, went = false;
     Dictionary<int, int> previous = new Dictionary<int, int>(); int mode = 0, span = 1; bool dual = true; double pw, ph; double scale = 1; WindowState was;
     Point down; double startX, startY;
     Button highlighted;
@@ -121,6 +121,7 @@ partial class Reader
         On("Archive", PickZip);
         On("Folder", PickFolder);
         On("Menu", Panel);
+        On("CloseSide", Panel);
         On("Full", Fullscreen);
         On("Help", Help);
         On("BackIssue", () => ChangeIssue(-1));
@@ -143,12 +144,13 @@ partial class Reader
         track.MouseLeftButtonUp += (s, e) => { if (!seeking) return; seeking = false; track.ReleaseMouseCapture(); Seek(e, true); };
         track.LostMouseCapture += (s, e) => { seeking = false; };
         view.PreviewMouseWheel += Wheel;
-        view.PreviewMouseLeftButtonDown += (s, e) => { view.Focusable = true; view.Focus(); down = e.GetPosition(view); dragging = true; went = false; startX = view.HorizontalOffset; startY = view.VerticalOffset; view.CaptureMouse(); e.Handled = true; };
+        view.PreviewMouseLeftButtonDown += (s, e) => { if (sidebar) { SetSidebar(false); e.Handled = true; return; } view.Focusable = true; view.Focus(); down = e.GetPosition(view); dragging = true; went = false; startX = view.HorizontalOffset; startY = view.VerticalOffset; view.CaptureMouse(); e.Handled = true; };
         view.MouseMove += (s, e) => { if (!dragging) return; var diff = e.GetPosition(view) - down; if (diff.Length > 5) went = true; if (went) { view.ScrollToHorizontalOffset(startX - diff.X); view.ScrollToVerticalOffset(startY - diff.Y); } };
         view.PreviewMouseLeftButtonUp += (s, e) => { if (!dragging) return; dragging = false; view.ReleaseMouseCapture(); if (!went) Turn(e.GetPosition(view).X < view.ActualWidth * .46 ? -1 : 1); e.Handled = true; };
         view.LostMouseCapture += (s, e) => dragging = false;
         view.MouseRightButtonUp += (s, e) => { if (full) Fullscreen(); else Panel(); };
         SetupRoutes();
+        SetupSurface();
         w.Loaded += (s, e) => Start(args);
     }
     void Say(string text)
@@ -160,7 +162,7 @@ partial class Reader
     }
     void Help()
     {
-        MessageBox.Show(w, "D   双页 / 单页切换\n← / →   上一组、下一组　　空格   下一页\nCtrl + ← / →   上一期、下一期\n滚轮   翻页或上下滚动　　拖动   平移\nCtrl + 滚轮 或 + / −   缩放\n0   整页　　1   原尺寸　　W   适宽\nTab   切换目录　　Ctrl + G   跳到总页码\nF11   全屏　　Esc 或右键   退出全屏\nHome / End   首页、末页\nCtrl + H   默认指南　  T   故事树图\nS   同期故事　　B   返回上次跳转\n[ / ]   同系列上一期、下一期\n\n支持拖入图片、文件夹、ZIP、CBZ、PDF 和书库映射。\n每本漫画的阅读页码自动保存在本机。", "页间 · 快捷键");
+        MessageBox.Show(w, "D   双页 / 单页切换\n← / →   上一组、下一组　　空格   下一页\nCtrl + ← / →   上一期、下一期\n滚轮   翻页或上下滚动　　拖动   平移\nCtrl + 滚轮 或 + / −   缩放\n0   自动适屏　　1   原尺寸　　W   适宽\nShift   按住局部放大\nTab   切换目录　　Ctrl + G   跳到总页码\nF11   全屏　　Esc 或右键   退出全屏\nHome / End   首页、末页\nCtrl + H   默认指南　  T   故事树图\nS   同期故事　　B   返回上次跳转\n[ / ]   同系列上一期、下一期\n\n支持拖入图片、文件夹、ZIP、CBZ、PDF 和书库映射。\n每本漫画的阅读页码自动保存在本机。", "页间 · 快捷键");
     }
     void PickZip()
     {
@@ -220,6 +222,7 @@ partial class Reader
             Find<Image>("Cover").Source = null;
             if (b.Count == 0)
             {
+                leftPage = rightPage = null;
                 picture.Source = null;
                 Txt("Problem").Text = "没有匹配到本地文件。可以打开年表浏览，或选择书库。";
                 expanded = 0;
@@ -227,7 +230,9 @@ partial class Reader
                 ShowAtlas(0, false);
                 return;
             }
+            mode = 0;
             Go(b.First >= 0 ? b.First : last);
+            Say("自动适屏   ·   移到顶边显示工具栏   ·   按住 Shift 看细节");
             try
             {
                 var cover = await Task.Run(() => b.Pages[0].Load(115));
@@ -323,6 +328,8 @@ partial class Reader
             return;
         if (part < 0 || awaitingPage)
             return;
+        if (controls && !jump.IsKeyboardFocusWithin)
+            Bars(false);
         if (delta < 0 && previous.TryGetValue(pos, out var prior))
         {
             Go(prior);
@@ -388,6 +395,9 @@ partial class Reader
         }
         view.Focusable = true;
         view.Focus();
+        Show("Lens", false);
+        if (sidebar)
+            SetSidebar(false);
         int old = part;
         pos = i;
         part = book.Parts.FindIndex(x => i >= x.Start && i <= x.End);
@@ -450,24 +460,10 @@ partial class Reader
             if (id != version)
                 return;
             span = second == null ? 1 : 2;
-            pw = pic.PixelWidth;
-            ph = pic.PixelHeight;
+            DisplayPages(pic, second);
             Txt("Problem").Text = "";
-            if (second != null)
-            {
-                var drawings = new DrawingGroup();
-                drawings.Children.Add(new ImageDrawing(pic, new Rect(0, 0, pw, ph)));
-                double sw = ph * second.PixelWidth / second.PixelHeight;
-                drawings.Children.Add(new ImageDrawing(second, new Rect(pw + Math.Max(2, ph * .002), 0, sw, ph)));
-                drawings.Freeze();
-                var pair = new DrawingImage(drawings);
-                pair.Freeze();
-                picture.Source = pair;
-                pw = pair.Width;
-                ph = pair.Height;
-            }
-            else
-                picture.Source = pic;
+            if (controls)
+                Bars(true);
             var chapter = b.Parts[part];
             int local = index - chapter.Start + 1;
             Txt("Where").Text = "本期  " + local + (span == 2 ? "–" + (local + 1) : "") + " / " + (chapter.End - chapter.Start + 1) + "    ·    " + ((index + span) * 100.0 / b.Count).ToString("0.#") + "%";
@@ -516,18 +512,6 @@ partial class Reader
         else
             Progress(i);
     }
-    void Panel()
-    {
-        if (full)
-            Fullscreen();
-        sidebar = !sidebar;
-        Show("Side", sidebar);
-        if (sidebar && book != null && part >= 0)
-        {
-            expanded = book.Parts[part].Vol;
-            DirectoryUI(true);
-        }
-    }
     void Fullscreen()
     {
         full = !full;
@@ -546,40 +530,20 @@ partial class Reader
             w.ResizeMode = ResizeMode.CanResize;
             w.WindowState = was;
         }
-        Show("Side", !full && sidebar);
-        Show("Head", !full);
-        Show("Foot", !full);
-        Show("Previous", !full);
-        Show("Next", !full);
+        SetSidebar(false);
+        Bars(false);
+        SetMode(0);
         if (full)
-            Say("左右键翻页   ·   Esc 退出全屏");
-    }
-    void Resize()
-    {
-        double x = stage.ActualWidth, y = stage.ActualHeight;
-        if (x < 10 || y < 10)
-            return;
-        board.MinWidth = x;
-        board.MinHeight = y;
-        if (picture.Source == null || pw <= 0 || ph <= 0)
-            return;
-        double margin = full ? 0 : 12;
-        if (mode == 0)
-            scale = Math.Min((x - margin) / pw, (y - margin) / ph);
-        else if (mode == 1)
-            scale = (x - margin) / pw;
-        scale = Math.Max(.005, scale);
-        picture.Width = pw * scale;
-        picture.Height = ph * scale;
-        Btn("Scale").Content = Math.Round(scale * 100) + "%";
-        Btn("Fit").Foreground = mode == 0 ? Ice : White;
-        Btn("Fit").Background = mode == 0 ? Select : Brushes.Transparent;
-        Btn("Wide").Foreground = mode == 1 ? Ice : White;
-        Btn("Wide").Background = mode == 1 ? Select : Brushes.Transparent;
+            Say("完整适屏   ·   移到顶边显示工具栏   ·   Esc 退出全屏");
     }
     void SetMode(int m)
     {
         mode = m;
+        if (m == 0)
+        {
+            SetSidebar(false);
+            Bars(false);
+        }
         if (m == 2)
             scale = 1;
         Resize();
@@ -607,7 +571,7 @@ partial class Reader
             return;
         }
         int dir = e.Delta < 0 ? 1 : -1;
-        if (view.ScrollableHeight > 1 && ((dir > 0 && view.VerticalOffset < view.ScrollableHeight - 1) || (dir < 0 && view.VerticalOffset > 1)))
+        if (mode != 0 && view.ScrollableHeight > 1 && ((dir > 0 && view.VerticalOffset < view.ScrollableHeight - 1) || (dir < 0 && view.VerticalOffset > 1)))
             view.ScrollToVerticalOffset(view.VerticalOffset + dir * Math.Max(60, view.ViewportHeight * .22));
         else
             Turn(dir);
@@ -645,7 +609,13 @@ partial class Reader
             return;
         }
         e.Handled = true;
-        if (k == Key.D && !ctrl)
+        if (k == Key.LeftShift || k == Key.RightShift)
+            Magnify();
+        else if (k == Key.Escape && sidebar)
+            SetSidebar(false);
+        else if (k == Key.Escape && mode != 0)
+            SetMode(0);
+        else if (k == Key.D && !ctrl)
             TogglePair();
         else if (k == Key.F11 || k == Key.Escape && full)
             Fullscreen();
@@ -659,8 +629,8 @@ partial class Reader
             PickZip();
         else if (k == Key.G && ctrl)
         {
-            if (full)
-                Fullscreen();
+            SetSidebar(false);
+            Bars(true);
             jump.Focus();
             jump.SelectAll();
         }
@@ -679,7 +649,7 @@ partial class Reader
         else if (k == Key.Up || k == Key.Down)
         {
             var d = k == Key.Down ? 1 : -1;
-            if (view.ScrollableHeight > 1)
+            if (mode != 0 && view.ScrollableHeight > 1)
                 view.ScrollToVerticalOffset(view.VerticalOffset + d * 100);
             else
                 Turn(d);

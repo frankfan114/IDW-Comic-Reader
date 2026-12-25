@@ -104,8 +104,9 @@ partial class Reader
     {
         if (!Guided)
             return;
-        if (full)
-            Fullscreen();
+        SetSidebar(false);
+        Bars(false);
+        Show("Lens", false);
         building = true;
         folded.Clear();
         era = stage;
@@ -122,6 +123,8 @@ partial class Reader
         if (!atlasVisible)
             return;
         Show("Atlas", false);
+        Bars(false);
+        Resize();
         view.Focusable = true;
         view.Focus();
     }

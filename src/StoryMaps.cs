@@ -60,6 +60,7 @@ partial class Reader
             On(mapButtons[i], () =>
             {
                 diagram = (Diagram)n;
+                HighlightDiagrams();
                 folded.Clear();
                 locateAfter = true;
                 SaveOption("diagram.txt", diagram.ToString());

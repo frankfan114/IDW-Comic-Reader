@@ -11,7 +11,7 @@ using System.Windows.Media.Imaging;
 using Path = System.IO.Path;
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 [assembly: AssemblyTitle("页间 · 漫画阅读器")]
-[assembly: AssemblyVersion("2.0.0.0")]
+[assembly: AssemblyVersion("2.1.0.0")]
 class PageRef
 {
     public string PathName, Inner;

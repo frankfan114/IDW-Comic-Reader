@@ -138,6 +138,33 @@ static class ReaderTests
             Check(errors.IsEmpty, "Unreadable pages: " + string.Join(",", errors.OrderBy(n => n)));
         }
     }
+    static void ScreenFit()
+    {
+        int checkedCount = 0;
+        foreach (var monitor in new[] { (2560, 1369), (1920, 1080), (1366, 768), (3440, 1440), (1080, 1920), (3840, 2160), (1280, 1024), (680, 500) })
+            foreach (double dpi in new[] { 1.0, 1.25, 1.5, 2 })
+            {
+                var w = monitor.Item1 / dpi;
+                var h = monitor.Item2 / dpi;
+                foreach (var spread in new[] { (850, 1300, 850, 1300), (1750, 2650, 1200, 1700), (2000, 1340, 0, 0), (700, 1300, 0, 0) })
+                {
+                    var a = SpreadLayout.Measure(w, h, spread.Item1, spread.Item2, spread.Item3, spread.Item4);
+                    double right = a.Width * a.Fit, bottom = a.Height * a.Fit;
+                    Check(right <= w + 1e-6 && bottom <= h + 1e-6, "uncropped");
+                    Check(Math.Abs(right - w) < 1e-6 || Math.Abs(bottom - h) < 1e-6, "maximum size");
+                    if (spread.Item3 > 0)
+                    {
+                        Check(a.Second.Right <= a.Width + 1e-6 && a.Second.Bottom <= a.Height + 1e-6, "second page fits");
+                        Check(!a.First.IntersectsWith(a.Second), "no overlap");
+                        Check(Math.Abs(a.Second.Width / a.Second.Height - (double)spread.Item3 / spread.Item4) < 1e-6, "aspect ratio");
+                    }
+                    checkedCount++;
+                }
+            }
+        Check(SpreadLayout.Measure(1080, 1920, 850, 1300, 850, 1300).Stacked, "tall monitor");
+        Check(!SpreadLayout.Measure(2560, 1369, 850, 1300, 850, 1300).Stacked, "landscape monitor");
+        Console.WriteLine("Verified {0} viewport and page combinations", checkedCount);
+    }
     [STAThread]
     public static int Main(string[] args)
     {
@@ -159,8 +186,10 @@ static class ReaderTests
                     Check((accent.Color.B > 200) != light, "shared diagram brushes");
                     Check(Alloy.Get("Ice").Color == ((SolidColorBrush)w.Resources["Ice"]).Color, "matching colors");
                 }
+                Reader.VerifyReaderLayout(w);
                 w.Close();
             }
+            ScreenFit();
             Order();
             TempBook();
             if (args.Length > 0)
@@ -169,5 +198,99 @@ static class ReaderTests
             return 0;
         }
         catch (Exception ex) { Console.Error.WriteLine(ex); return 1; }
+    }
+}
+
+// Exercise the real XAML visual layout off screen using synthetic pages.
+partial class Reader
+{
+    public Reader()
+    {
+    }
+    Reader(string testSettings)
+    {
+        Store = testSettings;
+    }
+
+    public static void VerifyReaderLayout(Window window)
+    {
+        string temp = Path.Combine(Path.GetTempPath(), "Yejian-Layout-" + Guid.NewGuid().ToString("N"));
+        var r = new Reader(temp) { w = window };
+        r.picture = r.Find<System.Windows.Controls.Image>("Picture");
+        r.view = r.Find<System.Windows.Controls.ScrollViewer>("Viewport");
+        r.board = r.Find<System.Windows.Controls.Grid>("Board");
+        r.stage = r.Find<System.Windows.Controls.Grid>("Stage");
+        var root = (FrameworkElement)window.Content;
+        var bitmap = BitmapSource.Create(90, 140, 96, 96, PixelFormats.Bgra32, null, new byte[90 * 140 * 4], 90 * 4);
+        bitmap.Freeze();
+        foreach (var size in new[] { new Size(2560, 1369), new Size(980, 700), new Size(1080, 1920), new Size(680, 500) })
+        {
+            foreach (bool bars in new[] { true, false })
+            {
+                r.Show("Head", bars);
+                r.Show("Foot", bars);
+                root.Measure(size);
+                root.Arrange(new Rect(size));
+                root.UpdateLayout();
+                r.DisplayPages(bitmap, bitmap);
+                r.Resize();
+                root.Measure(size);
+                root.Arrange(new Rect(size));
+                root.UpdateLayout();
+                if (r.view.ScrollableHeight > 1 || r.view.ScrollableWidth > 1 || r.stage.ActualHeight != size.Height || r.stage.ActualWidth != size.Width)
+                    throw new Exception("Reading pane must fit without scrolling: " + size + " / " + r.view.ScrollableHeight + " / " + r.view.ScrollableWidth);
+                if (Math.Abs(r.picture.ActualHeight - size.Height) > 1 && Math.Abs(r.picture.ActualWidth - size.Width) > 1)
+                    throw new Exception("Unused space on both axes");
+            }
+        }
+        Console.WriteLine("Verified WPF spread layout with overlay controls visible and hidden");
+        r.book = Book.Guided(null);
+        r.part = -1;
+        r.jump = r.Find<System.Windows.Controls.TextBox>("Jump");
+        r.SetupRoutes();
+        r.SetupSurface();
+        try
+        {
+            foreach (string row in new[] { "Top", "Edge", "Side", "Atlas" })
+            {
+                for (int i = 0; i < 3; i++)
+                {
+                    var name = row == "Atlas" ? r.mapButtons[i] : row + MapNames[i];
+                    var button = r.Btn(name);
+                    button.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+                    if ((int)r.diagram != i || r.chart == null || r.chart.Children.Count == 0)
+                        throw new Exception("Diagram selection failed: " + name);
+                    r.Show("Atlas", false);
+                }
+            }
+            foreach (var size in new[] { new Size(680, 500), new Size(2560, 1369) })
+            {
+                root.Measure(size);
+                root.Arrange(new Rect(size));
+                r.Bars(true);
+                r.Resize();
+                root.Measure(size);
+                root.Arrange(new Rect(size));
+                root.UpdateLayout();
+                foreach (string id in MapNames)
+                {
+                    var b = r.Btn("Top" + id);
+                    var p = b.TranslatePoint(new Point(), root);
+                    if (b.ActualWidth < 43 || p.X < 0 || p.X + b.ActualWidth > size.Width)
+                        throw new Exception("Clipped diagram button: " + id);
+                }
+                r.Bars(false);
+                if (size.Width > 2000 && r.Find<FrameworkElement>("EdgeTools").Visibility != Visibility.Visible)
+                    throw new Exception("Missing gutter controls");
+            }
+            Console.WriteLine("Verified diagram buttons in four locations");
+        }
+        finally
+        {
+            r.chromeTimer.Stop();
+            File.Delete(Path.Combine(temp, "diagram.txt"));
+            if (Directory.Exists(temp))
+                Directory.Delete(temp);
+        }
     }
 }
