@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<library version="1" home="Series">
+  <bind id="megatron-01" path="Series/01" />
+  <bind id="megatron-02" path="Series/02.cbz" />
+  <bind id="megatron-03" path="Series/03.pdf" />
+  <bind id="megatron-04" path="Series/04-part-a" />
+  <bind id="megatron-04" path="Series/04-part-b" />
+</library>

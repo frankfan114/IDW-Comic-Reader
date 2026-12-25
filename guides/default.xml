@@ -1,0 +1,827 @@
+<?xml version='1.0' encoding='utf-8'?>
+<order title="IDW G1" version="1">
+  <stage title="塞伯坦往事" summary="从威震天的起源读到内战前后的各方人物。">
+    <period title="起源与旧秩序">
+      <run title="威震天本纪" lane="side">
+        <issue id="megatron-01" title="#01" series="威震天本纪" />
+        <issue id="megatron-02" title="#02" series="威震天本纪" />
+        <issue id="megatron-03" title="#03" series="威震天本纪" />
+        <issue id="megatron-04" title="#04" series="威震天本纪" />
+      </run>
+      <run title="英雄记" lane="side">
+        <issue id="spotlight-26" title="#26 奥利安.派克斯" series="英雄记" seq="26" />
+        <issue id="spotlight-20" title="#20 罗嗦" series="英雄记" seq="20" />
+      </run>
+    </period>
+    <period title="独裁三部曲">
+      <run title="独裁" lane="side">
+        <issue id="autocracy-01" title="#01" series="独裁" />
+        <issue id="autocracy-02" title="#02" series="独裁" />
+        <issue id="autocracy-03" title="#03" series="独裁" />
+        <issue id="autocracy-04" title="#04" series="独裁" />
+        <issue id="autocracy-05" title="#05" series="独裁" />
+        <issue id="autocracy-06" title="#06" series="独裁" />
+        <issue id="autocracy-07" title="#07" series="独裁" />
+        <issue id="autocracy-08" title="#08" series="独裁" />
+        <issue id="autocracy-09" title="#09" series="独裁" />
+        <issue id="autocracy-10" title="#10" series="独裁" />
+        <issue id="autocracy-11" title="#11" series="独裁" />
+        <issue id="autocracy-12" title="#12" series="独裁" />
+      </run>
+      <run title="暴政" lane="side">
+        <issue id="monstrosity" title="#01–04" series="暴政" />
+      </run>
+      <run title="神权" lane="side">
+        <issue id="primacy-01" title="#01" series="神权" />
+        <issue id="primacy-02" title="#02" series="神权" />
+        <issue id="primacy-03" title="#03" series="神权" />
+        <issue id="primacy-04" title="#04" series="神权" />
+      </run>
+    </period>
+    <period title="战前群像">
+      <run title="英雄记" lane="side">
+        <issue id="spotlight-27" title="#27 惊天雷" series="英雄记" seq="27" />
+        <issue id="spotlight-01" title="#01 震荡波" series="英雄记" seq="1" />
+        <issue id="spotlight-23" title="#23 飞过山" series="英雄记" seq="23" />
+        <issue id="spotlight-15" title="#15 转轮" series="英雄记" seq="15" />
+        <issue id="spotlight-03" title="#03 热破" series="英雄记" seq="3" />
+        <issue id="spotlight-04" title="#04 六面兽" series="英雄记" seq="4" />
+      </run>
+      <run title="宇宙骑士大战变形金刚" lane="cross">
+        <issue id="shining-armor-01" title="#01" series="宇宙骑士大战变形金刚" />
+        <issue id="shining-armor-02" title="#02" series="宇宙骑士大战变形金刚" />
+        <issue id="shining-armor-03" title="#03" series="宇宙骑士大战变形金刚" />
+        <issue id="shining-armor-04" title="#04" series="宇宙骑士大战变形金刚" />
+        <issue id="shining-armor-05" title="#05" series="宇宙骑士大战变形金刚" />
+      </run>
+    </period>
+    <period title="钢铁之心与侵袭">
+      <run title="钢铁之心" lane="side">
+        <issue id="hearts-of-steel-01" title="#01" series="钢铁之心" />
+        <issue id="hearts-of-steel-02" title="#02" series="钢铁之心" />
+        <issue id="hearts-of-steel-03" title="#03" series="钢铁之心" />
+        <issue id="hearts-of-steel-04" title="#04" series="钢铁之心" />
+      </run>
+      <run title="侵袭 II" lane="side">
+        <issue id="infestation-01" title="#01" series="侵袭 II" />
+        <issue id="infestation-02" title="#02" series="侵袭 II" />
+      </run>
+      <run title="英雄记" lane="side">
+        <issue id="spotlight-06" title="#06 声波" series="英雄记" seq="6" />
+        <issue id="spotlight-05" title="#05 通天晓" series="英雄记" seq="5" />
+      </run>
+    </period>
+  </stage>
+  <stage title="地球行动" summary="渗透、升级、毁灭与启示录，穿插默示录和英雄记。">
+    <period title="渗透与默示录">
+      <run title="渗透行动" lane="main">
+        <issue id="infiltration-00" title="#00" series="渗透行动" />
+        <issue id="infiltration-01" title="#01" series="渗透行动" />
+        <issue id="infiltration-02" title="#02" series="渗透行动" />
+        <issue id="infiltration-03" title="#03" series="渗透行动" />
+      </run>
+      <run title="默示录" lane="side">
+        <issue id="stormbringer-01" title="#01" series="默示录" />
+        <issue id="stormbringer-02" title="#02" series="默示录" />
+        <issue id="stormbringer-03" title="#03" series="默示录" />
+      </run>
+      <run title="渗透行动" lane="main">
+        <issue id="infiltration-04" title="#04" series="渗透行动" />
+        <issue id="infiltration-05" title="#05" series="渗透行动" />
+      </run>
+      <run title="默示录" lane="side">
+        <issue id="stormbringer-04" title="#04" series="默示录" />
+      </run>
+      <run title="渗透行动" lane="main">
+        <issue id="infiltration-06" title="#06" series="渗透行动" />
+      </run>
+      <run title="英雄记" lane="side">
+        <issue id="spotlight-07" title="#07 杯子" series="英雄记" seq="7" />
+      </run>
+      <run title="新复仇者大战变形金刚" lane="cross">
+        <issue id="new-avengers-01" title="#01" series="新复仇者大战变形金刚" />
+        <issue id="new-avengers-02" title="#02" series="新复仇者大战变形金刚" />
+        <issue id="new-avengers-03" title="#03" series="新复仇者大战变形金刚" />
+        <issue id="new-avengers-04" title="#04" series="新复仇者大战变形金刚" />
+      </run>
+    </period>
+    <period title="升级行动">
+      <run title="升级行动" lane="main">
+        <issue id="escalation-01" title="#01" series="升级行动" />
+        <issue id="escalation-02" title="#02" series="升级行动" />
+      </run>
+      <run title="英雄记" lane="side">
+        <issue id="spotlight-02" title="#02 夜巡" series="英雄记" seq="2" />
+      </run>
+      <run title="升级行动" lane="main">
+        <issue id="escalation-03" title="#03" series="升级行动" />
+        <issue id="escalation-04" title="#04" series="升级行动" />
+        <issue id="escalation-05" title="#05" series="升级行动" />
+        <issue id="escalation-06" title="#06" series="升级行动" />
+      </run>
+      <run title="英雄记" lane="side">
+        <issue id="spotlight-10" title="#10 喷气机" series="英雄记" seq="10" />
+        <issue id="spotlight-08" title="#08 惊破天" series="英雄记" seq="8" />
+        <issue id="spotlight-09" title="#09 擎天柱" series="英雄记" seq="9" />
+      </run>
+    </period>
+    <period title="毁灭行动">
+      <run title="毁灭行动" lane="main">
+        <issue id="devastation-01" title="#01" series="毁灭行动" />
+        <issue id="devastation-02" title="#02" series="毁灭行动" />
+        <issue id="devastation-03" title="#03" series="毁灭行动" />
+        <issue id="devastation-04" title="#04" series="毁灭行动" />
+      </run>
+      <run title="英雄记" lane="side">
+        <issue id="spotlight-11" title="#11 录音机" series="英雄记" seq="11" />
+        <issue id="spotlight-12" title="#12 阿尔西" series="英雄记" seq="12" />
+      </run>
+      <run title="毁灭行动" lane="main">
+        <issue id="devastation-05" title="#05" series="毁灭行动" />
+        <issue id="devastation-06" title="#06" series="毁灭行动" />
+      </run>
+      <run title="英雄记" lane="side">
+        <issue id="spotlight-13" title="#13 幻影" series="英雄记" seq="13" />
+        <issue id="spotlight-14" title="#14 钢锁" series="英雄记" seq="14" />
+      </run>
+    </period>
+    <period title="启示录与机器恐龙">
+      <run title="启示录 · 英雄记" lane="main">
+        <issue id="spotlight-16" title="#16 狂飙" series="英雄记" seq="16" />
+        <issue id="spotlight-17" title="#17 老顽固" series="英雄记" seq="17" />
+        <issue id="spotlight-18" title="#18 无间行者" series="英雄记" seq="18" />
+        <issue id="spotlight-19" title="#19 横炮" series="英雄记" seq="19" />
+      </run>
+      <run title="机器恐龙，所向无敌" lane="side">
+        <issue id="dinobots-01" title="#01" series="机器恐龙，所向无敌" />
+        <issue id="dinobots-02" title="#02" series="机器恐龙，所向无敌" />
+        <issue id="dinobots-03" title="#03" series="机器恐龙，所向无敌" />
+        <issue id="dinobots-04" title="#04" series="机器恐龙，所向无敌" />
+        <issue id="dinobots-05" title="#05" series="机器恐龙，所向无敌" />
+      </run>
+      <run title="英雄记" lane="side">
+        <issue id="spotlight-22" title="#22 漂移" series="英雄记" seq="22" />
+        <issue id="spotlight-24" title="#24 猛大帅" series="英雄记" seq="24" />
+        <issue id="spotlight-21" title="#21 爵士" series="英雄记" seq="21" />
+      </run>
+    </period>
+  </stage>
+  <stage title="威震天万岁" summary="从全面战争到地球上的新秩序，交错阅读各支队伍的故事。">
+    <period title="全面战争">
+      <run title="威震天万岁" lane="main">
+        <issue id="ahm-01" title="#01" series="威震天万岁" />
+        <issue id="ahm-02" title="#02" series="威震天万岁" />
+        <issue id="ahm-03" title="#03" series="威震天万岁" />
+        <issue id="ahm-04" title="#04" series="威震天万岁" />
+        <issue id="ahm-05" title="#05" series="威震天万岁" />
+        <issue id="ahm-06" title="#06" series="威震天万岁" />
+        <issue id="ahm-07" title="#07" series="威震天万岁" />
+        <issue id="ahm-08" title="#08" series="威震天万岁" />
+        <issue id="ahm-09" title="#09" series="威震天万岁" />
+        <issue id="ahm-10" title="#10" series="威震天万岁" />
+        <issue id="ahm-11" title="#11" series="威震天万岁" />
+        <issue id="ahm-12" title="#12" series="威震天万岁" />
+        <issue id="ahm-13" title="#13" series="威震天万岁" />
+        <issue id="ahm-14" title="#14" series="威震天万岁" />
+        <issue id="ahm-15" title="#15" series="威震天万岁" />
+        <issue id="ahm-16" title="#16" series="威震天万岁" />
+      </run>
+      <run title="英雄记" lane="side">
+        <issue id="spotlight-25" title="#25 警车" series="英雄记" seq="25" />
+      </run>
+    </period>
+    <period title="为了全人类">
+      <run title="为了全人类" lane="main">
+        <issue id="tf-01" title="#01" series="变形金刚" seq="1" />
+        <issue id="tf-02" title="#02" series="变形金刚" seq="2" />
+        <issue id="tf-03" title="#03" series="变形金刚" seq="3" />
+        <issue id="tf-04" title="#04" series="变形金刚" seq="4" />
+        <issue id="tf-05" title="#05" series="变形金刚" seq="5" />
+        <issue id="tf-06" title="#06" series="变形金刚" seq="6" />
+      </run>
+      <run title="回收救援队 · 决一死战" lane="side">
+        <issue id="last-stand-01" title="#01" series="回收救援队" />
+        <issue id="last-stand-02" title="#02" series="回收救援队" />
+        <issue id="last-stand-03" title="#03" series="回收救援队" />
+        <issue id="last-stand-04" title="#04" series="回收救援队" />
+        <issue id="last-stand-05" title="#05" series="回收救援队" />
+      </run>
+      <run title="大黄蜂" lane="side">
+        <issue id="bumblebee-01" title="#01" series="大黄蜂" />
+        <issue id="bumblebee-02" title="#02" series="大黄蜂" />
+        <issue id="bumblebee-03" title="#03" series="大黄蜂" />
+        <issue id="bumblebee-04" title="#04" series="大黄蜂" />
+      </run>
+      <run title="铁皮" lane="side">
+        <issue id="ironhide-01" title="#01" series="铁皮" />
+        <issue id="ironhide-02" title="#02" series="铁皮" />
+        <issue id="ironhide-03" title="#03" series="铁皮" />
+        <issue id="ironhide-04" title="#04" series="铁皮" />
+      </run>
+      <run title="漂移" lane="side">
+        <issue id="drift-01" title="#01" series="漂移" />
+        <issue id="drift-02" title="#02" series="漂移" />
+        <issue id="drift-03" title="#03" series="漂移" />
+        <issue id="drift-04" title="#04" series="漂移" />
+      </run>
+      <run title="黑暗之心" lane="side">
+        <issue id="heart-01" title="#01" series="黑暗之心" />
+        <issue id="heart-02" title="#02" series="黑暗之心" />
+        <issue id="heart-03" title="#03" series="黑暗之心" />
+        <issue id="heart-04" title="#04" series="黑暗之心" />
+      </run>
+      <run title="侵袭" lane="cross">
+        <issue id="infestation-one-01" title="#01" series="侵袭" />
+        <issue id="infestation-one-02" title="#02" series="侵袭" />
+      </run>
+    </period>
+    <period title="国际风云">
+      <run title="国际风云" lane="main">
+        <issue id="tf-07" title="#07" series="变形金刚" seq="7" />
+        <issue id="tf-08" title="#08" series="变形金刚" seq="8" />
+        <issue id="tf-09" title="#09" series="变形金刚" seq="9" />
+        <issue id="tf-10" title="#10" series="变形金刚" seq="10" />
+        <issue id="tf-11" title="#11" series="变形金刚" seq="11" />
+        <issue id="tf-12" title="#12" series="变形金刚" seq="12" />
+      </run>
+      <run title="英雄记" lane="side">
+        <issue id="spotlight-28" title="#28 威震天" series="英雄记" seq="28" />
+      </run>
+    </period>
+  </stage>
+  <stage title="混沌与分岔" summary="跟随警察行动和混沌降临的交错期号，走到两条主线的分界。">
+    <period title="霸天虎的复仇">
+      <run title="霸天虎的复仇" lane="main">
+        <issue id="tf-13" title="#13" series="变形金刚" seq="13" />
+        <issue id="tf-14" title="#14" series="变形金刚" seq="14" />
+        <issue id="tf-15" title="#15" series="变形金刚" seq="15" />
+        <issue id="tf-16" title="#16" series="变形金刚" seq="16" />
+        <issue id="tf-17" title="#17" series="变形金刚" seq="17" />
+        <issue id="tf-18" title="#18" series="变形金刚" seq="18" />
+      </run>
+      <run title="混沌理论" lane="main">
+        <issue id="tf-19" title="#19" series="变形金刚" seq="19" />
+        <issue id="tf-20" title="#20" series="变形金刚" seq="20" />
+        <issue id="tf-21" title="#21" series="变形金刚" seq="21" />
+        <issue id="tf-22" title="#22" series="变形金刚" seq="22" />
+        <issue id="tf-23" title="#23" series="变形金刚" seq="23" />
+      </run>
+    </period>
+    <period title="警察行动与混沌降临">
+      <run title="警察行动" lane="main">
+        <issue id="tf-25" title="#25" series="变形金刚" seq="25" />
+        <issue id="tf-27" title="#27" series="变形金刚" seq="27" />
+        <issue id="tf-29" title="#29" series="变形金刚" seq="29" />
+      </run>
+      <run title="英雄记" lane="side" review="true">
+        <issue id="spotlight-25" title="#25 警车" series="英雄记" />
+      </run>
+      <run title="混沌降临" lane="main">
+        <issue id="tf-24" title="#24" series="变形金刚" seq="24" />
+        <issue id="tf-26" title="#26" series="变形金刚" seq="26" />
+        <issue id="tf-28" title="#28" series="变形金刚" seq="28" />
+        <issue id="tf-30" title="#30" series="变形金刚" seq="30" />
+        <issue id="tf-31" title="#31" series="变形金刚" seq="31" />
+      </run>
+      <run title="英雄记" lane="side">
+        <issue id="spotlight-29" title="#29 大黄蜂" series="英雄记" seq="29" />
+      </run>
+      <run title="擎天柱之死" lane="main">
+        <issue id="death-op" title="擎天柱之死" series="擎天柱之死" />
+      </run>
+    </period>
+  </stage>
+  <stage title="双线启航" summary="难以置信和随时变形状并行展开，两部年刊按指南插入。">
+    <period title="启航与重建">
+      <run title="难以置信" lane="main">
+        <issue id="mtmte-01" title="#01" series="难以置信" seq="10" />
+        <issue id="mtmte-02" title="#02" series="难以置信" seq="20" />
+        <issue id="mtmte-03" title="#03" series="难以置信" seq="30" />
+      </run>
+      <run title="随时变形状" lane="main">
+        <issue id="rid-01" title="#01" series="随时变形状" seq="10" />
+        <issue id="rid-02" title="#02" series="随时变形状" seq="20" />
+        <issue id="rid-03" title="#03" series="随时变形状" seq="30" />
+        <issue id="rid-04" title="#04" series="随时变形状" seq="40" />
+        <issue id="rid-05" title="#05" series="随时变形状" seq="50" />
+      </run>
+      <run title="难以置信" lane="main">
+        <issue id="mtmte-04" title="#04" series="难以置信" seq="40" />
+        <issue id="mtmte-05" title="#05" series="难以置信" seq="50" />
+      </run>
+      <run title="英雄记" lane="side">
+        <issue id="spotlight-30" title="#30 开路先锋" series="英雄记" seq="30" />
+        <issue id="spotlight-31" title="#31 滑车" series="英雄记" seq="31" />
+      </run>
+    </period>
+    <period title="双线并行">
+      <run title="难以置信" lane="main">
+        <issue id="mtmte-06" title="#06" series="难以置信" seq="60" />
+        <issue id="mtmte-07" title="#07" series="难以置信" seq="70" />
+        <issue id="mtmte-08" title="#08" series="难以置信" seq="80" />
+      </run>
+      <run title="随时变形状" lane="main">
+        <issue id="rid-06" title="#06" series="随时变形状" seq="60" />
+        <issue id="rid-07" title="#07" series="随时变形状" seq="70" />
+        <issue id="rid-08" title="#08" series="随时变形状" seq="80" />
+        <issue id="rid-09" title="#09" series="随时变形状" seq="90" />
+      </run>
+    </period>
+    <period title="2012 年刊前后">
+      <run title="难以置信" lane="main">
+        <issue id="mtmte-annual" title="2012 年刊" series="难以置信" seq="75" />
+      </run>
+      <run title="难以置信" lane="main">
+        <issue id="mtmte-09" title="#09" series="难以置信" seq="90" />
+        <issue id="mtmte-10" title="#10" series="难以置信" seq="100" />
+        <issue id="mtmte-11" title="#11" series="难以置信" seq="110" />
+      </run>
+      <run title="随时变形状" lane="main">
+        <issue id="rid-10" title="#10" series="随时变形状" seq="100" />
+      </run>
+      <run title="随时变形状 · 2012 年刊" lane="main">
+        <issue id="rid-annual" title="随时变形状 · 2012 年刊" series="随时变形状" seq="105" />
+      </run>
+      <run title="随时变形状" lane="main">
+        <issue id="rid-11" title="#11" series="随时变形状" seq="110" />
+        <issue id="rid-12" title="#12" series="随时变形状" seq="120" />
+        <issue id="rid-13" title="#13" series="随时变形状" seq="130" />
+        <issue id="rid-14" title="#14" series="随时变形状" seq="140" />
+        <issue id="rid-15" title="#15" series="随时变形状" seq="150" />
+        <issue id="rid-16" title="#16" series="随时变形状" seq="160" />
+      </run>
+    </period>
+    <period title="黑暗降临前">
+      <run title="难以置信" lane="main">
+        <issue id="mtmte-12" title="#12" series="难以置信" seq="120" />
+        <issue id="mtmte-13" title="#13" series="难以置信" seq="130" />
+        <issue id="mtmte-14" title="#14" series="难以置信" seq="140" />
+        <issue id="mtmte-15" title="#15" series="难以置信" seq="150" />
+        <issue id="mtmte-16" title="#16" series="难以置信" seq="160" />
+        <issue id="mtmte-17" title="#17" series="难以置信" seq="170" />
+        <issue id="mtmte-18" title="#18" series="难以置信" seq="180" />
+        <issue id="mtmte-19" title="#19" series="难以置信" seq="190" />
+        <issue id="mtmte-20" title="#20" series="难以置信" seq="200" />
+        <issue id="mtmte-21" title="#21" series="难以置信" seq="210" />
+        <issue id="mtmte-22" title="#22" series="难以置信" seq="220" />
+      </run>
+      <run title="随时变形状" lane="main">
+        <issue id="rid-17" title="#17" series="随时变形状" seq="170" />
+        <issue id="rid-18" title="#18" series="随时变形状" seq="180" />
+        <issue id="rid-19" title="#19" series="随时变形状" seq="190" />
+        <issue id="rid-20" title="#20" series="随时变形状" seq="200" />
+        <issue id="rid-21" title="#21" series="随时变形状" seq="210" />
+        <issue id="rid-22" title="#22" series="随时变形状" seq="220" />
+      </run>
+    </period>
+  </stage>
+  <stage title="黑暗塞伯坦" summary="事件本篇共十二回，按两个系列交替出现的顺序阅读。">
+    <period title="引子与黑暗前奏">
+      <run title="随时变形状" lane="main" review="true">
+        <issue id="rid-06" title="#06" series="随时变形状" />
+      </run>
+      <run title="随时变形状" lane="main" review="true">
+        <issue id="rid-10" title="#10" series="随时变形状" />
+      </run>
+      <run title="黑暗前奏 · 英雄记" lane="side" review="true">
+        <issue id="spotlight-26" title="#26 奥利安.派克斯" series="英雄记" />
+        <issue id="spotlight-27" title="#27 惊天雷" series="英雄记" />
+        <issue id="spotlight-28" title="#28 威震天" series="英雄记" />
+        <issue id="spotlight-29" title="#29 大黄蜂" series="英雄记" />
+        <issue id="spotlight-30" title="#30 开路先锋" series="英雄记" />
+        <issue id="spotlight-31" title="#31 滑车" series="英雄记" />
+      </run>
+    </period>
+    <period title="两条主线汇合">
+      <run title="黑暗塞伯坦" lane="main">
+        <issue id="dark-01" title="#01 序幕" series="黑暗塞伯坦" />
+        <issue id="dark-02" title="#02 难以置信 23" series="难以置信" seq="230" />
+        <issue id="dark-03" title="#03 随时变形状 23" series="随时变形状" seq="230" />
+        <issue id="dark-04" title="#04 难以置信 24" series="难以置信" seq="240" />
+        <issue id="dark-05" title="#05 随时变形状 24" series="随时变形状" seq="240" />
+        <issue id="dark-06" title="#06 难以置信 25" series="难以置信" seq="250" />
+        <issue id="dark-07" title="#07 随时变形状 25" series="随时变形状" seq="250" />
+        <issue id="dark-08" title="#08 难以置信 26" series="难以置信" seq="260" />
+        <issue id="dark-09" title="#09 随时变形状 26" series="随时变形状" seq="260" />
+        <issue id="dark-10" title="#10 难以置信 27" series="难以置信" seq="270" />
+        <issue id="dark-11" title="#11 随时变形状 27" series="随时变形状" seq="270" />
+        <issue id="dark-12" title="#12 终章" series="黑暗塞伯坦" />
+      </run>
+    </period>
+  </stage>
+  <stage title="汽车人的黎明" summary="事件后的新起点，风刃加入两条并行主线。">
+    <period title="新局面">
+      <run title="难以置信" lane="main">
+        <issue id="mtmte-28" title="#28" series="难以置信" seq="280" />
+        <issue id="mtmte-29" title="#29" series="难以置信" seq="290" />
+        <issue id="mtmte-30" title="#30" series="难以置信" seq="300" />
+        <issue id="mtmte-31" title="#31" series="难以置信" seq="310" />
+        <issue id="mtmte-32" title="#32" series="难以置信" seq="320" />
+        <issue id="mtmte-33" title="#33" series="难以置信" seq="330" />
+      </run>
+      <run title="随时变形状" lane="main">
+        <issue id="rid-28" title="#28" series="随时变形状" seq="280" />
+        <issue id="rid-29" title="#29" series="随时变形状" seq="290" />
+        <issue id="rid-30" title="#30" series="随时变形状" seq="300" />
+        <issue id="rid-31" title="#31" series="随时变形状" seq="310" />
+        <issue id="rid-32" title="#32" series="随时变形状" seq="320" />
+      </run>
+      <run title="风刃" lane="side">
+        <issue id="windblade-01" title="#01" series="风刃" />
+        <issue id="windblade-02" title="#02" series="风刃" />
+        <issue id="windblade-03" title="#03" series="风刃" />
+        <issue id="windblade-04" title="#04" series="风刃" />
+      </run>
+    </period>
+    <period title="组合金刚之战前奏">
+      <run title="随时变形状" lane="main" review="true">
+        <issue id="rid-08" title="#08" series="随时变形状" />
+        <issue id="rid-09" title="#09" series="随时变形状" />
+      </run>
+      <run title="随时变形状" lane="main" review="true">
+        <issue id="rid-11" title="#11" series="随时变形状" />
+        <issue id="rid-12" title="#12" series="随时变形状" />
+        <issue id="rid-13" title="#13" series="随时变形状" />
+        <issue id="rid-14" title="#14" series="随时变形状" />
+        <issue id="rid-15" title="#15" series="随时变形状" />
+        <issue id="rid-16" title="#16" series="随时变形状" />
+      </run>
+    </period>
+    <period title="欺诈之日">
+      <run title="难以置信" lane="main">
+        <issue id="mtmte-34" title="#34" series="难以置信" seq="340" />
+      </run>
+      <run title="难以置信" lane="main">
+        <issue id="mtmte-35" title="#35" series="难以置信" seq="350" />
+        <issue id="mtmte-36" title="#36" series="难以置信" seq="360" />
+        <issue id="mtmte-37" title="#37" series="难以置信" seq="370" />
+        <issue id="mtmte-38" title="#38" series="难以置信" seq="380" />
+      </run>
+      <run title="随时变形状" lane="main">
+        <issue id="rid-33" title="#33" series="随时变形状" seq="330" />
+        <issue id="rid-34" title="#34" series="随时变形状" seq="340" />
+      </run>
+      <run title="变形金刚" lane="main">
+        <issue id="rid-35" title="#35" series="随时变形状" seq="350" />
+        <issue id="rid-36" title="#36" series="随时变形状" seq="360" />
+        <issue id="rid-37" title="#37" series="随时变形状" seq="370" />
+        <issue id="rid-38" title="#38" series="随时变形状" seq="380" />
+      </run>
+    </period>
+    <period title="岩石帝国与惩罚">
+      <run title="难以置信" lane="main">
+        <issue id="mtmte-39" title="#39" series="难以置信" seq="390" />
+        <issue id="mtmte-40" title="#40" series="难以置信" seq="400" />
+      </run>
+      <run title="漂移 · 岩石帝国" lane="side">
+        <issue id="empire-01" title="#01" series="漂移" />
+        <issue id="empire-02" title="#02" series="漂移" />
+        <issue id="empire-03" title="#03" series="漂移" />
+        <issue id="empire-04" title="#04" series="漂移" />
+      </run>
+      <run title="惩罚" lane="side">
+        <issue id="punishment" title="惩罚" series="机器恐龙三部曲" />
+      </run>
+      <run title="难以置信" lane="main">
+        <issue id="mtmte-41" title="#41" series="难以置信" seq="410" />
+        <issue id="mtmte-42" title="#42" series="难以置信" seq="420" />
+        <issue id="mtmte-43" title="#43" series="难以置信" seq="430" />
+        <issue id="mtmte-44" title="#44" series="难以置信" seq="440" />
+      </run>
+    </period>
+  </stage>
+  <stage title="组合金刚之战" summary="正篇与风刃第二卷交替，随后接上两部尾声和组合金刚猎手。">
+    <period title="开战与交锋">
+      <run title="变形金刚" lane="main">
+        <issue id="rid-39" title="#39" series="随时变形状" seq="390" />
+      </run>
+      <run title="风刃 第二卷" lane="side">
+        <issue id="windblade2-01" title="#01" series="风刃 第二卷" />
+      </run>
+      <run title="变形金刚" lane="main">
+        <issue id="rid-40" title="#40" series="随时变形状" seq="400" />
+      </run>
+      <run title="风刃 第二卷" lane="side">
+        <issue id="windblade2-02" title="#02" series="风刃 第二卷" />
+      </run>
+      <run title="变形金刚" lane="main">
+        <issue id="rid-41" title="#41" series="随时变形状" seq="410" />
+      </run>
+      <run title="风刃 第二卷" lane="side">
+        <issue id="windblade2-03" title="#03" series="风刃 第二卷" />
+      </run>
+    </period>
+    <period title="双线尾声">
+      <run title="变形金刚" lane="main">
+        <issue id="rid-42" title="#42" series="随时变形状" seq="420" />
+      </run>
+      <run title="风刃 第二卷" lane="side">
+        <issue id="windblade2-04" title="#04" series="风刃 第二卷" />
+      </run>
+      <run title="组合金刚猎手" lane="main">
+        <issue id="hunters" title="组合金刚猎手" series="组合金刚猎手" />
+      </run>
+    </period>
+    <period title="战后余波">
+      <run title="变形金刚" lane="main">
+        <issue id="rid-43" title="#43" series="随时变形状" seq="430" />
+        <issue id="rid-44" title="#44" series="随时变形状" seq="440" />
+      </run>
+      <run title="风刃 第二卷" lane="side">
+        <issue id="windblade2-05" title="#05" series="风刃 第二卷" />
+        <issue id="windblade2-06" title="#06" series="风刃 第二卷" />
+        <issue id="windblade2-07" title="#07" series="风刃 第二卷" />
+      </run>
+      <run title="回收救援队 · 罪孽深重" lane="side">
+        <issue id="sins-01" title="#01" series="回收救援队" />
+        <issue id="sins-02" title="#02" series="回收救援队" />
+        <issue id="sins-03" title="#03" series="回收救援队" />
+        <issue id="sins-04" title="#04" series="回收救援队" />
+        <issue id="sins-05" title="#05" series="回收救援队" />
+      </run>
+      <run title="难以置信" lane="main">
+        <issue id="mtmte-45" title="#45" series="难以置信" seq="450" />
+        <issue id="mtmte-46" title="#46" series="难以置信" seq="460" />
+        <issue id="mtmte-47" title="#47" series="难以置信" seq="470" />
+        <issue id="mtmte-48" title="#48" series="难以置信" seq="480" />
+        <issue id="mtmte-49" title="#49" series="难以置信" seq="490" />
+      </run>
+      <run title="变形金刚" lane="main">
+        <issue id="rid-45" title="#45" series="随时变形状" seq="450" />
+      </run>
+    </period>
+    <period title="节日特刊与救赎">
+      <run title="难以置信" lane="main">
+        <issue id="holiday" title="2015 节日特刊" series="难以置信" seq="495" />
+      </run>
+      <run title="救赎" lane="side">
+        <issue id="redemption" title="救赎" series="机器恐龙三部曲" />
+      </run>
+      <run title="变形金刚" lane="main">
+        <issue id="rid-46" title="#46" series="随时变形状" seq="460" />
+        <issue id="rid-47" title="#47" series="随时变形状" seq="470" />
+        <issue id="rid-48" title="#48" series="随时变形状" seq="480" />
+        <issue id="rid-49" title="#49" series="随时变形状" seq="490" />
+        <issue id="rid-50" title="#50" series="随时变形状" seq="500" />
+        <issue id="rid-51" title="#51" series="随时变形状" seq="510" />
+        <issue id="rid-52" title="#52" series="随时变形状" seq="520" />
+        <issue id="rid-53" title="#53" series="随时变形状" seq="530" />
+        <issue id="rid-54" title="#54" series="随时变形状" seq="540" />
+        <issue id="rid-55" title="#55" series="随时变形状" seq="550" />
+      </run>
+      <run title="难以置信" lane="main">
+        <issue id="mtmte-50" title="#50" series="难以置信" seq="500" />
+        <issue id="mtmte-51" title="#51" series="难以置信" seq="510" />
+        <issue id="mtmte-52" title="#52" series="难以置信" seq="520" />
+        <issue id="mtmte-53" title="#53" series="难以置信" seq="530" />
+        <issue id="mtmte-54" title="#54" series="难以置信" seq="540" />
+        <issue id="mtmte-55" title="#55" series="难以置信" seq="550" />
+      </run>
+    </period>
+  </stage>
+  <stage title="泰坦归来" summary="直到万众一心与两部主线进入新的联动阶段。">
+    <period title="通往变革">
+      <run title="直到万众一心" lane="side">
+        <issue id="all-one-01" title="#01" series="直到万众一心" />
+        <issue id="all-one-02" title="#02" series="直到万众一心" />
+        <issue id="all-one-03" title="#03" series="直到万众一心" />
+        <issue id="all-one-04" title="#04" series="直到万众一心" />
+      </run>
+      <run title="泰坦归来" lane="main">
+        <issue id="titans" title="泰坦归来" series="泰坦归来" />
+      </run>
+      <run title="变形金刚" lane="main">
+        <issue id="rid-56" title="#56" series="随时变形状" seq="560" />
+        <issue id="rid-57" title="#57" series="随时变形状" seq="570" />
+      </run>
+      <run title="难以置信" lane="main">
+        <issue id="mtmte-56" title="#56" series="难以置信" seq="560" />
+        <issue id="mtmte-57" title="#57" series="难以置信" seq="570" />
+      </run>
+    </period>
+  </stage>
+  <stage title="斗转星移" summary="多部作品在联动事件中交汇，再回到直到万众一心。">
+    <period title="变革与各方响应">
+      <run title="斗转星移" lane="cross">
+        <issue id="revolution-00-01" title="#00–01" series="斗转星移" />
+      </run>
+      <run title="斗转星移" lane="cross">
+        <issue id="revolution-02" title="#02" series="斗转星移" />
+        <issue id="revolution-03" title="#03" series="斗转星移" />
+        <issue id="revolution-04" title="#04" series="斗转星移" />
+        <issue id="revolution-05" title="#05" series="斗转星移" />
+      </run>
+      <run title="宇宙骑士 · 斗转星移" lane="cross">
+        <issue id="rev-rom" title="宇宙骑士 · 斗转星移" series="宇宙骑士" />
+      </run>
+      <run title="蒙面斗士 · 斗转星移" lane="cross">
+        <issue id="rev-mask" title="蒙面斗士 · 斗转星移" series="蒙面斗士" />
+      </run>
+      <run title="微星小超人 · 斗转星移" lane="cross">
+        <issue id="rev-micronauts" title="微星小超人 · 斗转星移" series="微星小超人" />
+      </run>
+      <run title="变形金刚 · 斗转星移" lane="main">
+        <issue id="rev-tf" title="变形金刚 · 斗转星移" series="随时变形状" seq="580" />
+      </run>
+      <run title="雷霆英雄 · 斗转星移" lane="cross">
+        <issue id="rev-action" title="雷霆英雄 · 斗转星移" series="雷霆英雄" />
+      </run>
+      <run title="直到万众一心 · 斗转星移" lane="side">
+        <issue id="rev-all" title="直到万众一心 · 斗转星移" series="直到万众一心" />
+      </run>
+      <run title="特种部队 · 斗转星移" lane="cross">
+        <issue id="rev-joe" title="特种部队 · 斗转星移" series="特种部队" />
+      </run>
+      <run title="难以置信 · 斗转星移" lane="main">
+        <issue id="rev-mtmte" title="难以置信 · 斗转星移" series="难以置信" seq="580" />
+      </run>
+      <run title="直到万众一心" lane="side">
+        <issue id="all-one-05" title="#05" series="直到万众一心" />
+        <issue id="all-one-06" title="#06" series="直到万众一心" />
+        <issue id="all-one-07" title="#07" series="直到万众一心" />
+        <issue id="all-one-08" title="#08" series="直到万众一心" />
+      </run>
+    </period>
+  </stage>
+  <stage title="新篇启程" summary="擎天柱和失落之光接续旧主线，日月换新天穿插其间。">
+    <period title="重启后的两条线">
+      <run title="擎天柱" lane="main">
+        <issue id="optimus-01" title="#01" series="擎天柱" />
+        <issue id="optimus-02" title="#02" series="擎天柱" />
+        <issue id="optimus-03" title="#03" series="擎天柱" />
+        <issue id="optimus-04" title="#04" series="擎天柱" />
+        <issue id="optimus-05" title="#05" series="擎天柱" />
+        <issue id="optimus-06" title="#06" series="擎天柱" />
+      </run>
+      <run title="失落之光" lane="main">
+        <issue id="lost-light-01" title="#01" series="失落之光" />
+        <issue id="lost-light-02" title="#02" series="失落之光" />
+        <issue id="lost-light-03" title="#03" series="失落之光" />
+        <issue id="lost-light-04" title="#04" series="失落之光" />
+        <issue id="lost-light-05" title="#05" series="失落之光" />
+        <issue id="lost-light-06" title="#06" series="失落之光" />
+      </run>
+      <run title="日月换新天" lane="cross">
+        <issue id="revolutionaries-01" title="#01" series="日月换新天" />
+        <issue id="revolutionaries-02" title="#02" series="日月换新天" />
+        <issue id="revolutionaries-03" title="#03" series="日月换新天" />
+        <issue id="revolutionaries-04" title="#04" series="日月换新天" />
+      </run>
+    </period>
+    <period title="年刊与拯救">
+      <run title="擎天柱" lane="main">
+        <issue id="optimus-07" title="#07" series="擎天柱" />
+        <issue id="optimus-08" title="#08" series="擎天柱" />
+      </run>
+      <run title="变形金刚 · 2017年刊" lane="main">
+        <issue id="tf-annual-2017" title="变形金刚 · 2017年刊" series="擎天柱" />
+      </run>
+      <run title="擎天柱" lane="main">
+        <issue id="optimus-09" title="#09" series="擎天柱" />
+        <issue id="optimus-10" title="#10" series="擎天柱" />
+      </run>
+      <run title="拯救" lane="side">
+        <issue id="salvation" title="拯救" series="机器恐龙三部曲" />
+      </run>
+      <run title="直到万众一心" lane="side">
+        <issue id="all-one-09" title="#09" series="直到万众一心" />
+        <issue id="all-one-10" title="#10" series="直到万众一心" />
+        <issue id="all-one-11" title="#11" series="直到万众一心" />
+        <issue id="all-one-12" title="#12" series="直到万众一心" />
+      </run>
+      <run title="失落之光" lane="main">
+        <issue id="lost-light-07" title="#07" series="失落之光" />
+        <issue id="lost-light-08" title="#08" series="失落之光" />
+        <issue id="lost-light-09" title="#09" series="失落之光" />
+        <issue id="lost-light-10" title="#10" series="失落之光" />
+        <issue id="lost-light-11" title="#11" series="失落之光" />
+        <issue id="lost-light-12" title="#12" series="失落之光" />
+      </run>
+      <run title="日月换新天" lane="cross">
+        <issue id="revolutionaries-05" title="#05" series="日月换新天" />
+        <issue id="revolutionaries-06" title="#06" series="日月换新天" />
+        <issue id="revolutionaries-07" title="#07" series="日月换新天" />
+        <issue id="revolutionaries-08" title="#08" series="日月换新天" />
+      </run>
+    </period>
+  </stage>
+  <stage title="初露锋芒" summary="多方故事汇入同一场事件。">
+    <period title="前线与起源">
+      <run title="特种部队 第五卷" lane="cross">
+        <issue id="gi-joe-01" title="#01" series="特种部队 第五卷" />
+        <issue id="gi-joe-02" title="#02" series="特种部队 第五卷" />
+        <issue id="gi-joe-03" title="#03" series="特种部队 第五卷" />
+        <issue id="gi-joe-04" title="#04" series="特种部队 第五卷" />
+        <issue id="gi-joe-05" title="#05" series="特种部队 第五卷" />
+        <issue id="gi-joe-06" title="#06" series="特种部队 第五卷" />
+        <issue id="gi-joe-07" title="#07" series="特种部队 第五卷" />
+        <issue id="gi-joe-08" title="#08" series="特种部队 第五卷" />
+        <issue id="gi-joe-09" title="#09" series="特种部队 第五卷" />
+      </run>
+      <run title="初露锋芒" lane="cross">
+        <issue id="first-strike-00-01" title="#00–01" series="初露锋芒" />
+      </run>
+      <run title="初露锋芒" lane="cross">
+        <issue id="first-strike-02" title="#02" series="初露锋芒" />
+        <issue id="first-strike-03" title="#03" series="初露锋芒" />
+        <issue id="first-strike-04" title="#04" series="初露锋芒" />
+        <issue id="first-strike-05" title="#05" series="初露锋芒" />
+        <issue id="first-strike-06" title="#06" series="初露锋芒" />
+      </run>
+      <run title="罪恶根源" lane="cross">
+        <issue id="origins-of-evil" title="#01–05" series="罪恶根源" />
+      </run>
+    </period>
+    <period title="联动特刊">
+      <run title="微星小超人 · 初露锋芒" lane="cross">
+        <issue id="first-micro" title="微星小超人 · 初露锋芒" series="微星小超人" />
+      </run>
+      <run title="宇宙骑士 · 初露锋芒" lane="cross">
+        <issue id="first-rom" title="宇宙骑士 · 初露锋芒" series="宇宙骑士" />
+      </run>
+      <run title="特种部队 · 初露锋芒" lane="cross">
+        <issue id="first-joe" title="特种部队 · 初露锋芒" series="特种部队" />
+      </run>
+      <run title="蒙面斗士 · 初露锋芒" lane="cross">
+        <issue id="first-mask" title="蒙面斗士 · 初露锋芒" series="蒙面斗士" />
+      </run>
+      <run title="擎天柱 · 初露锋芒" lane="main">
+        <issue id="first-op" title="擎天柱 · 初露锋芒" series="擎天柱" />
+      </run>
+      <run title="变形金刚 · 初露锋芒" lane="cross">
+        <issue id="first-tf" title="变形金刚 · 初露锋芒" series="变形金刚" />
+      </run>
+    </period>
+  </stage>
+  <stage title="终局" summary="从两部年刊到宇宙大帝，以擎天柱和失落之光的终章收尾。">
+    <period title="年刊与魔幻骑士">
+      <run title="擎天柱" lane="main">
+        <issue id="optimus-11" title="#11" series="擎天柱" />
+        <issue id="optimus-12" title="#12" series="擎天柱" />
+        <issue id="optimus-13" title="#13" series="擎天柱" />
+        <issue id="optimus-14" title="#14" series="擎天柱" />
+      </run>
+      <run title="直到万众一心 · 2017年刊" lane="side">
+        <issue id="all-annual" title="直到万众一心 · 2017年刊" series="直到万众一心" />
+      </run>
+      <run title="擎天柱 · 2018年刊" lane="main">
+        <issue id="op-annual" title="擎天柱 · 2018年刊" series="擎天柱" />
+      </run>
+      <run title="变形金刚大战魔幻骑士" lane="cross">
+        <issue id="visionaries-01" title="#01" series="变形金刚大战魔幻骑士" />
+        <issue id="visionaries-02" title="#02" series="变形金刚大战魔幻骑士" />
+        <issue id="visionaries-03" title="#03" series="变形金刚大战魔幻骑士" />
+        <issue id="visionaries-04" title="#04" series="变形金刚大战魔幻骑士" />
+        <issue id="visionaries-05" title="#05" series="变形金刚大战魔幻骑士" />
+      </run>
+    </period>
+    <period title="镇魂歌与宇宙大帝">
+      <run title="擎天柱" lane="main">
+        <issue id="optimus-15" title="#15" series="擎天柱" />
+        <issue id="optimus-16" title="#16" series="擎天柱" />
+        <issue id="optimus-17" title="#17" series="擎天柱" />
+        <issue id="optimus-18" title="#18" series="擎天柱" />
+        <issue id="optimus-19" title="#19" series="擎天柱" />
+        <issue id="optimus-20" title="#20" series="擎天柱" />
+      </run>
+      <run title="失落之光" lane="main">
+        <issue id="lost-light-13" title="#13" series="失落之光" />
+        <issue id="lost-light-14" title="#14" series="失落之光" />
+        <issue id="lost-light-15" title="#15" series="失落之光" />
+        <issue id="lost-light-16" title="#16" series="失落之光" />
+        <issue id="lost-light-17" title="#17" series="失落之光" />
+        <issue id="lost-light-18" title="#18" series="失落之光" />
+        <issue id="lost-light-19" title="#19" series="失落之光" />
+        <issue id="lost-light-20" title="#20" series="失落之光" />
+      </run>
+      <run title="回收救援队 · 镇魂歌" lane="side">
+        <issue id="requiem" title="回收救援队 · 镇魂歌" series="回收救援队" />
+      </run>
+      <run title="宇宙大帝" lane="side">
+        <issue id="unicron-00" title="#00" series="宇宙大帝" />
+        <issue id="unicron-01" title="#01" series="宇宙大帝" />
+        <issue id="unicron-02" title="#02" series="宇宙大帝" />
+        <issue id="unicron-03" title="#03" series="宇宙大帝" />
+        <issue id="unicron-04" title="#04" series="宇宙大帝" />
+        <issue id="unicron-05" title="#05" series="宇宙大帝" />
+        <issue id="unicron-06" title="#06" series="宇宙大帝" />
+      </run>
+    </period>
+    <period title="最后的航程">
+      <run title="擎天柱" lane="main">
+        <issue id="optimus-21" title="#21" series="擎天柱" />
+        <issue id="optimus-22" title="#22" series="擎天柱" />
+        <issue id="optimus-23" title="#23" series="擎天柱" />
+        <issue id="optimus-24" title="#24" series="擎天柱" />
+        <issue id="optimus-25" title="#25" series="擎天柱" />
+      </run>
+      <run title="失落之光" lane="main">
+        <issue id="lost-light-21" title="#21" series="失落之光" />
+        <issue id="lost-light-22" title="#22" series="失落之光" />
+        <issue id="lost-light-23" title="#23" series="失落之光" />
+        <issue id="lost-light-24" title="#24" series="失落之光" />
+        <issue id="lost-light-25" title="#25" series="失落之光" />
+      </run>
+    </period>
+  </stage>
+</order>

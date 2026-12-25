@@ -1,0 +1,16 @@
+name: Windows reader checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  reader:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build offline and run fixture tests
+        shell: pwsh
+        run: ./build.ps1 -Test
+      - name: Check the reading guide
+        run: python tools/export_wiki.py --check
