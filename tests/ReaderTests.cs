@@ -421,6 +421,38 @@ partial class Reader
             foreach (var key in new[] { Key.A, Key.Left, Key.D, Key.Right })
                 Verify(Press(key) && r.keyboardLens == anchor, "horizontal keys stay on page-turn path");
             Verify(Press(Key.Escape) && !r.keyboardLens.HasValue && image.Background == null, "release keyboard lens");
+            // A cached book lets us exercise real synchronous turns, including OS auto-repeat.
+            r.book = new Book();
+            r.track = r.Find<Grid>("Track");
+            for (int i = 0; i < 120; i++) r.book.Pages.Add(new PageRef { PathName = i + ".png" });
+            r.book.Parts.Add(new Section { Title = "Fixture", Start = 0, End = 119 });
+            r.part = 0;
+            r.mode = 0;
+            void PrimePages()
+            {
+                for (int i = 0; i < r.book.Count; i++) r.cache[i] = bitmap;
+            }
+            foreach (bool pair in new[] { true, false })
+            foreach (var key in new[] { Key.S, Key.Down, Key.W, Key.Up })
+            {
+                r.dual = pair;
+                r.previous.Clear();
+                PrimePages();
+                r.Go(60);
+                int stride = (pair ? 2 : 1) * (key == Key.Down || key == Key.S ? 1 : -1);
+                PrimePages();
+                Verify(Press(key) && r.pos == 60 + stride, "one vertical press");
+                for (int i = 0; i < 20; i++)
+                {
+                    PrimePages();
+                    Verify(Press(key, repeat: true), "consume vertical repeat");
+                }
+                Verify(r.pos == 60 + stride, $"vertical auto-repeat {key} (pair={pair}) started at 60, ended at {r.pos}");
+                PrimePages();
+                Verify(Press(key) && r.pos == 60 + stride * 2, "fresh press after release");
+            }
+            r.save.Stop();
+            Console.WriteLine("Verified W/S and arrow repeats on single pages and spreads");
             string old = Path.Combine(temp, "页间书库.yj.xml"), current = Path.Combine(temp, Shelf.FileName);
             File.WriteAllText(old, "");
             Verify(Shelf.MappingAt(temp) == old, "existing library");
@@ -433,6 +465,7 @@ partial class Reader
         }
         finally
         {
+            r.save.Stop();
             r.chromeTimer.Stop();
             File.Delete(Path.Combine(temp, "diagram.txt"));
             File.Delete(Path.Combine(temp, "lens.txt"));

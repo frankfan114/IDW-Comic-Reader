@@ -152,7 +152,7 @@ partial class Reader
         Find<Border>("HelpCard").MaxWidth = lensOnly ? 740 : 800;
         Show("LensSettings", lensOnly);
         Show("LensSummary", !lensOnly);
-        Txt("HelpNote").Text = lensOnly ? "轻按 Shift 开关。用 ↑ ↓ 或 W S 移动，A D 继续翻页。" : "点击可直接执行。W A S D 与方向键对应，数字也支持小键盘。";
+        Txt("HelpNote").Text = lensOnly ? "轻按 Shift 开关。用 ↑ ↓ 或 W S 移动，A D 继续翻页。" : "W / S 与 ↑ / ↓ 每按一次翻一屏，长按可滚动或移动放大镜。";
         Show("HelpScroll", !lensOnly);
         if (!lensOnly)
         {
@@ -364,7 +364,9 @@ partial class Reader
                 MoveLens(d);
             else if (mode != 0 && view.ScrollableHeight > 1)
                 view.ScrollToVerticalOffset(view.VerticalOffset + d * 100);
-            else Turn(d);
+            // Auto-repeat is useful for continuous movement, never for advancing a spread.
+            else if (!repeat)
+                Turn(d);
         }
         else return false;
         return true;
