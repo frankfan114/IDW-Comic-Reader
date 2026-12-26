@@ -1,84 +1,70 @@
-# 页间 · Yejian
+<p align="center">
+  <img src="docs/assets/yejian.svg" width="100%" alt="页间 Yejian · 变形金刚 IDW G1 漫画阅读器">
+</p>
 
-Windows 本地双页漫画阅读器。把一本书拖进窗口就能翻页。按 **T** 打开 [IDW G1 故事年表](docs/Reading-Order.md)，在一张表里选阶段、看同期、跳到其他系列。
+<p align="center">
+  <strong>专为《变形金刚》IDW G1 漫画设计的 Windows 双页阅读器</strong><br>
+  从《威震天本纪》到《失落之光》，沿着 13 个阶段、36 个时段、431 个阅读节点追踪每一条故事线。
+</p>
 
-[阅读器使用说明](docs/Home.md)　·　[完整阅读顺序](docs/Reading-Order.md)　·　[从《难以置信》开始](docs/Reading-Order.md#05-双线启航)　·　[书库配置示例](examples/library.example.xml)
+<p align="center">
+  <a href="#快速开始"><strong>快速开始</strong></a>　·　
+  <a href="https://github.com/frankfan114/Yejian/wiki/Reading-Order"><strong>阅读年表</strong></a>　·　
+  <a href="docs/Home.md"><strong>使用手册</strong></a>　·　
+  <a href="http://www.transfans.com.cn/thread-7198.htm?sort=desc#postlist"><strong>漫画下载 · 塞联阵 ↗</strong></a>
+</p>
 
-## 最大化完整双页
+## 读完《难以置信》第 22 期，下一本看什么？
 
-启动时自动最大化。漫画使用整块窗口，工具栏浮在画面上，移走鼠标后自动隐藏。把鼠标移到阅读区的顶边或底边重新显示工具栏。按 Tab 打开目录，再按一次收起。宽屏有空余时，左侧空白区域会显示三种故事图的入口。
-
-- **0** 将本组画面按原比例完整放到窗口内。页宽或页高会贴合可用空间。左右留空是为了保留所有画面。
-- **F11** 隐藏标题栏和任务栏，切到全屏适配。打开故事图或返回阅读时仍然保持全屏。
-- **Shift** 按住后移动鼠标查看局部细节，松开回到原比例。手动缩放和适宽模式仍可以滚动。
-- 适屏时，横向显示器将两页并排。竖屏在上下排列能显示得更大时使用上下排列。换显示器、改变窗口大小、翻到不同比例的页面都会重新计算。
-
-## 三种故事图
-
-点击「故事树图」，选择左侧阶段，切换上方的视图。阅读时直接点击「时间树」「横向树」「线路图」。宽屏时按钮常驻左侧空白处，窄屏时移到阅读区顶边或打开目录即可看到。点期号直接阅读。「定位当前」会在图上标出正在读的位置。
-
-| 视图 | 读图方法 |
+| 你想怎么读 | 在页间里这样走 |
 | --- | --- |
-| 时间树 | 自上而下读，同一时段的不同系列并排分叉，再汇入下一时段。顶部和底部可切换相邻阶段。 |
-| 横向树 | 从左向右沿阶段、时段、系列找到单期。点带加减号的分支可展开和收起。 |
-| 线路图 | 当前阶段中每个系列占一条纵线。虚线表示可对照的同期作品，点击期号即可换线。线路过多时可以横向滚动。 |
+| 跟着完整故事走 | 按默认指南翻过末页，接读 [《随时变形状》第 17 期](docs/Reading-Order.md#05-双线启航)。 |
+| 只追《难以置信》 | 点「同系列 → 下一章」，跳到 [《黑暗塞伯坦》第 2 回](docs/Reading-Order.md#06-黑暗塞伯坦)，也就是《难以置信》第 23 期。 |
+| 看看另一边发生了什么 | 点「同期故事」，对照《随时变形状》第 17–22 期。看完点「返回原页」，接着读。 |
 
-时间树和横向树用颜色区分剧情类别。线路图按系列着色，右上角的文字保留剧情类别。三种图共用同一份阅读进度。视图选择会在本机记住。
+## 在故事树上换线
 
-界面跟随 Windows 的默认应用模式，在深蓝金属和银白两套配色之间切换。切换后最多约两秒更新，不修改系统设置或漫画色彩。
+点「时间树」看故事在哪里分开、在哪里汇合。冰蓝代表主线，红色代表支线，紫色代表联动。点任意已匹配的期号即可打开本地漫画。
 
-## 从哪一页开始
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/timeline-dark.png">
+  <img src="docs/assets/timeline-light.png" width="100%" alt="页间时间树的双线启航阶段，《难以置信》《随时变形状》和《英雄记》并排分支">
+</picture>
 
-- **按阅读指南**　初次启动默认使用内置指南。年表里的数字表示阅读顺序。冰蓝为主线，红色为支线，紫色为联动。点击分类可筛选，再点一次恢复。未匹配的节点标灰，连读时自动跳过。
-- **只读同系列**　点左下方的「连读 · 指南顺序」切换。例如从《难以置信》#22 接读 #23 时，阅读器会直接找到《黑暗塞伯坦》第 2 回。同系列的年刊位置可以与跨系列指南不同。
-- **临时看一条支线**　点「同期故事」，左边是当前系列的目录，右边是同一时段的其他系列。点期号打开，点「返回原页」回到之前的阅读位置。
-- **按文件夹**　拖入图片目录、单张图片、ZIP、CBZ 或 PDF。程序按文件名自然排序，双页不会跨期拼接，横向跨页图独立显示。WebP 取决于系统解码器。
+<details>
+<summary><strong>查看横向树和线路图</strong></summary>
 
-## 接入书库
+**横向树**　从阶段展开到时段、系列和单期。收起已经看完的分支，保留正在追的故事。
 
-不需要移动或改名已有书籍。把 [映射示例](examples/library.example.xml) 复制到自己的书库根目录，命名为 `页间书库.yj.xml`。对应的文件名按实际情况填写，只保留已有的条目。在故事树图点击「选择书库」选择该目录，也可以直接拖入映射。
+![按阶段和系列逐层展开的横向树](docs/assets/branches.png)
 
-- `bind.id` 对应 [指南](guides/default.xml) 中的 `issue.id`。将鼠标悬停在年表期号上也能看到它。
-- `path` 是书库内的相对路径，可指向一期的图片目录、单张图、PDF 或压缩包。目录只读直接包含的图片。一个节点可有多条映射，按声明顺序连接。`home` 可选，指定切回文件目录时默认打开的位置。
-- 未配置映射时会尝试书库根目录下与编号同名的文件夹、CBZ、ZIP 或 PDF，例如 `megatron-01.cbz`。没有书库也可以浏览年表。
-- 阅读器启动时先在程序所在目录及上级查找映射，然后尝试上次书库。进度和偏好保存在 `%LOCALAPPDATA%\YejianReader`。没有账号、同步或下载功能。
+**线路图**　每条纵线对应一个系列。沿线往下读，或顺着虚线找到同一时段的其他作品。
 
-## 快捷键
+![沿线路图对照同时期的不同系列](docs/assets/routes.png)
 
-| 操作 | 按键 |
-| --- | --- |
-| 翻页、跨期 | ← →、空格，Ctrl + ← → 跳期 |
-| 同系列上一章、下一章 | [ 和 ] |
-| 打开故事树图、同期故事、返回原页 | T、S、B |
-| 搜索、关闭年表 | 年表内 Ctrl + F、Esc |
-| 双页与单页、全屏、目录 | D、F11、Tab |
-| 自动适屏、适宽、缩放 | 0、W、Ctrl + 滚轮 |
-| 局部放大 | 按住 Shift 移动鼠标 |
-| 跳到总页码、帮助 | Ctrl + G、F1 |
+</details>
 
-## 在 Windows 上构建
+以上界面使用演示书库渲染。页间跟随 Windows 的深浅色设置，未匹配到文件的期号会变灰，连读时自动跳过。
 
-使用 64 位 Windows 10/11、.NET Framework 4.8、系统 Windows 元数据和 .NET SDK 7 或更新版本。脚本使用本机 Roslyn 编译器和系统 PDF 组件，无需还原 NuGet 包。生成文件在 `bin\Yejian.exe`。
+## 快速开始
 
-```powershell
-.\build.ps1 -Test
-```
+1. 在 64 位 Windows 10 或 11 上准备好 .NET Framework 4.8 和 .NET SDK 7 或更新版本。下载并解压[项目源码](https://github.com/frankfan114/Yejian/archive/refs/heads/main.zip)，在项目根目录打开 PowerShell。
+2. 运行以下命令构建并启动阅读器。
 
-默认测试使用临时生成的图片和 CBZ，检查自然排序、目录边界、指南顺序、同期对照、回顾引用和界面资源。要额外检查自己的书库，可指定 `-Library`，加 `-VerifyPages` 可逐页试解码缩略图。
+   ```powershell
+   .\build.ps1 -Test
+   .\bin\Yejian.exe
+   ```
 
-```powershell
-.\build.ps1 -Test -Library '.\Books\页间书库.yj.xml' -VerifyPages
-```
+3. 拖入图片文件夹、ZIP、CBZ 或 PDF 即可阅读。按 <kbd>0</kbd> 让双页完整适配窗口，按 <kbd>F11</kbd> 全屏，按住 <kbd>Shift</kbd> 查看局部细节。
+4. 要按年表连读，照着[映射示例](examples/library.example.xml)配置书库，在故事树中点「选择书库」。[查看接入步骤和快捷键](docs/Home.md#接入书库)。
 
-## 维护指南和 Wiki
+**还没有书库？** 可以先浏览 [13 个阶段的完整年表](docs/Reading-Order.md)，或直接去 [双线启航](docs/Reading-Order.md#05-双线启航) · [组合金刚之战](docs/Reading-Order.md#08-组合金刚之战) · [终局](docs/Reading-Order.md#13-终局)。
 
-编辑 `guides/default.xml` 后重新编译。`stage` 是阶段，`period` 是供同期对照的时段，`run` 按顺序列出一组节点。`lane` 的取值为 `main`、`side` 或 `cross`。`series` 和可选的 `seq` 决定同系列跳转。`review="true"` 引用之前出现的节点。
+## 漫画与阅读指南
 
-用 Python 3.9+ 同步本地 Markdown 和相邻的 Wiki 工作目录。以下命令不会发布内容。
+漫画下载请查看 [塞联阵 · IDW G1 变形金刚漫画汉化作品索引](http://www.transfans.com.cn/thread-7198.htm?sort=desc#postlist)。该帖收录 IDW 1.0 和 2.0，页间内置年表对应 **IDW 1.0（2005–2018）**。索引与年表的收录范围不同，部分联动特刊没有单独列出。
 
-```powershell
-python tools/export_wiki.py --wiki ../Yejian.wiki
-python tools/export_wiki.py --check --wiki ../Yejian.wiki
-```
+页间是非官方同好项目。阅读顺序根据 TFMEMORY、塞联阵署名的指南整理。仓库提供阅读器和文字索引，不含漫画、扫描页或个人书库。阅读进度仅保存在本机。
 
-阅读次序根据 TFMEMORY、塞联阵署名的阅读指南整理。时段用于对照剧情。项目只提供软件和文字索引，未包含漫画、原指南图片、个人书库或阅读记录。
+[Wiki](https://github.com/frankfan114/Yejian/wiki)　·　[维护阅读指南](docs/Home.md#维护指南和-wiki)　·　[Windows 构建与测试](https://github.com/frankfan114/Yejian/actions/workflows/windows.yml)

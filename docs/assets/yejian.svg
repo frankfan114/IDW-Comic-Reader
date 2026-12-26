@@ -1,0 +1,118 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1200" height="344" viewBox="0 0 1200 344" role="img" aria-labelledby="title desc">
+  <title id="title">YEJIAN · 页间</title>
+  <desc id="desc">变形金刚 IDW G1 漫画阅读器。冰蓝和绯红的阅读路线延伸至机械面甲，中央是翻开的书页。</desc>
+  <defs>
+    <linearGradient id="sky" x2="1" y2=".22">
+      <stop stop-color="#050b16"/><stop offset=".56" stop-color="#0c2137"/><stop offset="1" stop-color="#100e1e"/>
+    </linearGradient>
+    <linearGradient id="chrome" x2="0" y2="1">
+      <stop stop-color="#fff"/><stop offset=".42" stop-color="#d3edff"/><stop offset=".51" stop-color="#8fabcc"/><stop offset=".54" stop-color="#bed8ee"/><stop offset="1" stop-color="#f3fcff"/>
+    </linearGradient>
+    <linearGradient id="mask" x2=".79" y2="1">
+      <stop stop-color="#8caec8"/><stop offset=".42" stop-color="#314666"/><stop offset="1" stop-color="#0e172a"/>
+    </linearGradient>
+    <linearGradient id="hot">
+      <stop stop-color="#41ddff"/><stop offset=".48" stop-color="#369bd1"/><stop offset=".51" stop-color="#ba274b"/><stop offset="1" stop-color="#ff5367"/>
+    </linearGradient>
+    <radialGradient id="flare">
+      <stop stop-color="#2fc7ff" stop-opacity=".44"/><stop offset="1" stop-color="#008bff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="red">
+      <stop stop-color="#fb1741" stop-opacity=".52"/><stop offset="1" stop-color="#e80a4b" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M32 0H0V32" fill="none" stroke="#6695bb" stroke-opacity=".12"/>
+      <circle r="1.35" fill="#83bbdb" opacity=".35"/>
+    </pattern>
+    <pattern id="grooves" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(30)">
+      <path stroke="#020914" stroke-width="4" d="M0 0V7"/>
+    </pattern>
+    <filter id="glow" x="-60%" y="-175%" width="220%" height="450%">
+      <feGaussianBlur stdDeviation="5"/>
+    </filter>
+    <path id="type" fill-rule="evenodd" d="M0 0H32L58 34 84 0H116L72 57V91H43V57ZM124 0H218V21H151V35H208V55H151V70H218V91H124ZM230 0H327V73L310 91H246L228 73V54H255V64L260 69H294L299 64V22H230ZM342 0H371V91H342ZM386 91L425 0H461L501 91H471L464 74H421L414 91ZM429 54H456L443 21ZM511 91V0H541L595 53V0H622V91H593L538 37V91Z"/>
+    <g id="shell">
+      <path fill="#060e1b" stroke="currentColor" stroke-width="1.8" d="M0-131L-56-123-92-97-104-65-151-112-140-22-161-38-145 24-108 57-103 90-64 121-56 116-26 147H0"/>
+      <path fill="currentColor" opacity=".8" d="M-151-112L-104-65-102-36-133-63-124-16-140-22Z"/>
+      <path fill="#192a45" d="M-151-112L-125-58-104-40-104-65Z"/>
+      <path fill="#59819f" d="M-161-38L-140-22-121 7-145 24Z"/>
+      <path fill="currentColor" d="M-161-38L-137 5-145 24Z"/>
+      <path fill="#132037" d="M-143 23L-112 2-108 57Z"/>
+      <path fill="url(#mask)" d="M-111-37L-134-44-129 11-101 43-91-14Z"/>
+      <path fill="#070c18" d="M-127-33L-115-28-109 22-121 9Z"/>
+      <path fill="currentColor" d="M-123-28L-120-26-115 7-118 4Z"/>
+      <path fill="url(#mask)" d="M0-130L-58-121-89-96-103-58-91-31-17-12 0-20Z"/>
+      <path fill="currentColor" d="M-90-96L-103-59-81-42-46-34-69-80Z"/>
+      <path fill="#0b1526" opacity=".7" d="M-89-96L-62-82-38-36-47-34-70-78Z"/>
+      <path fill="#c1ddf2" d="M-88-97L-56-121-18-109-29-83-54-98-65-85Z"/>
+      <path fill="#47637e" d="M-88-97L-54-110-30-97-28-82-54-98-65-85Z"/>
+      <path fill="#162339" d="M-54-96L-34-84-25-42Z"/>
+      <path fill="#050a14" d="M-41-103L0-139V-10L-19-22Z"/>
+      <path fill="url(#mask)" stroke="#a8cce1" d="M-35-105L0-136V-17L-14-32Z"/>
+      <path fill="#121f34" d="M-29-104L0-127V-40L-10-52Z"/>
+      <path fill="currentColor" d="M-19-93L-3-84V-53L-14-65Z"/>
+      <path fill="#060d19" d="M-106-39L-32-15-7 0-26 48-94 14Z"/>
+      <path fill="#e5f8ff" d="M-105-53L-42-32-15-34 0-17-52-22Z"/>
+      <path fill="#517492" d="M-105-53L-42-32-23-26-16-13-81-27Z"/>
+      <path fill="#0c1d33" d="M-101-48L-44-28-23-26-15-14-81-28Z"/>
+      <path id="eye" fill="currentColor" d="M-87-17L-14 0-29 17-68 9Z"/>
+      <use xlink:href="#eye" filter="url(#glow)"/>
+      <path fill="#f6feff" d="M-79-12L-21 2-31 11-64 5Z"/>
+      <path fill="url(#mask)" d="M-101-22L-76 15-39 28-59 72-96 43Z"/>
+      <path fill="currentColor" d="M-99-18L-73 15-58 24-90 13Z"/>
+      <path fill="#101c32" d="M-103 16L-68 40-54 95-61 113-98 85Z"/>
+      <path fill="url(#grooves)" d="M-95 27L-71 44-60 90-92 68Z"/>
+      <path fill="currentColor" d="M-106 42L-92 66-71 94-98 78Z"/>
+      <path fill="#7e98ae" d="M-96 83L-73 97-62 114Z"/>
+      <path fill="#081323" stroke="#567796" d="M0-11L-16 5-21 24-56 43-51 100-24 138H0"/>
+      <path fill="url(#chrome)" d="M0 0L-10 15-9 36-45 59-51 45-16 26Z"/>
+      <path fill="url(#mask)" d="M0 0L-10 15-9 36-45 59-51 87-24 122 0 134Z"/>
+      <path fill="#1e304b" d="M-45 59L-34 61-26 103-14 116-24 122-51 87Z"/>
+      <path fill="#9bb5cc" d="M0 38L-34 61-26 103 0 121Z"/>
+      <path fill="#415770" d="M0 38L-25 66-20 100 0 121Z"/>
+      <path fill="#0d1e33" d="M-38 65L-31 69-26 98-34 89ZM-46 65L-42 68-39 85-45 80Z"/>
+      <path fill="currentColor" d="M-25 124L-11 131 0 132V138L-16 134Z"/>
+      <path fill="none" stroke="currentColor" stroke-width="1.6" d="M-104-64L-91-98-57-122-11-129M-85 23L-61 37-54 60M-48 93L-24 121"/>
+    </g>
+  </defs>
+
+  <path fill="url(#sky)" d="M0 0H1200V344H0Z"/>
+  <ellipse cx="831" cy="168" rx="295" ry="255" fill="url(#flare)"/>
+  <ellipse cx="1092" cy="157" rx="246" ry="232" fill="url(#red)"/>
+  <path fill="url(#grid)" opacity=".8" d="M0 0H1200V344H0Z"/>
+  <g fill="none" stroke="url(#hot)" transform="translate(946 167)">
+    <circle r="240" stroke-width="1" opacity=".48"/>
+    <circle r="216" stroke-dasharray="1 8" stroke-width="8" opacity=".44"/>
+    <circle r="195" stroke-width="3" stroke-dasharray="125 25 24 10 5 6" opacity=".62"/>
+    <circle r="186" opacity=".65"/>
+    <circle r="181" stroke-width="7" stroke-dasharray="2 22" opacity=".65"/>
+  </g>
+  <path fill="none" stroke="#43c8ff" opacity=".5" d="M0 44H519L572 97H686L733 50H814M508 0L547 39H656L671 54H712L766 0M0 303H549L591 261H717L763 215H817M605 344L661 288H754L813 229M0 290H485L506 269H547"/>
+  <path fill="none" stroke="#ff5473" opacity=".8" d="M1200 57H1152L1111 98H1069M1200 69H1157L1121 105H1071M1200 281H1158L1099 222H1060M1200 311H1162L1129 278H1080"/>
+  <path fill="none" stroke="#98eaff" stroke-width="2" d="M0 44H94M535 303H549L591 261H629M572 97H607M671 54H687"/>
+  <g fill="#5cd6ff"><circle cx="686" cy="97" r="4"/><circle cx="717" cy="261" r="4"/><circle cx="547" cy="269" r="3"/></g>
+  <g fill="#ff5368"><circle cx="1152" cy="57" r="4"/><circle cx="1158" cy="281" r="4"/></g>
+  <g transform="translate(946 167)">
+    <use xlink:href="#shell" color="#44d7ff"/>
+    <use xlink:href="#shell" color="#ff435b" transform="scale(-1 1)"/>
+    <path d="M0-133V-19M0 0V139" stroke="#112741" stroke-width="2"/>
+    <path d="M0-130L22-110 13-53 0-39Z" fill="#081327" opacity=".28"/>
+    <path d="M0 38L34 61 26 103 0 121Z" fill="#0e172d" opacity=".63"/>
+    <path d="M-174-8H-16M16-8H174" stroke="url(#hot)" opacity=".72" stroke-width="1"/>
+  </g>
+
+  <g transform="translate(66 73)" font-family="Segoe UI,Arial,sans-serif">
+    <path fill="#ff435b" d="M0 21L7 0H13L6 21ZM11 21L18 0H24L17 21ZM22 21L29 0H35L28 21Z"/>
+    <text x="51" y="18" font-weight="700" font-size="20" letter-spacing="5.4" fill="#98eaff">TRANSFORMERS  /  IDW G1</text>
+    <g transform="translate(14 49) skewX(-9) scale(.93 1)">
+      <use xlink:href="#type" fill="#1c435d" transform="translate(0 6)"/>
+      <use xlink:href="#type" fill="url(#chrome)"/>
+    </g>
+    <g font-family="Microsoft YaHei UI,PingFang SC,Noto Sans CJK SC,sans-serif" font-size="31" font-weight="700">
+      <text x="0" y="198" fill="#f5fbff" letter-spacing="8">页间</text>
+      <path stroke="#456985" stroke-width="2" d="M99 171V200"/>
+      <text x="123" y="198" fill="#aadaee" letter-spacing="4">变形金刚漫画阅读器</text>
+    </g>
+  </g>
+  <path d="M0 0H194L179 8H0ZM1200 344H996L1011 336H1200Z" fill="url(#hot)"/>
+</svg>
