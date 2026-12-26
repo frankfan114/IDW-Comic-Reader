@@ -51,7 +51,12 @@ partial class Reader
     Book book;
     int pos, part, expanded = 0, version = 0;
     bool sidebar = false, full = false, busy = false, pending = false, seeking = false, dragging = false, panning = false;
-    Dictionary<int, int> previous = new Dictionary<int, int>(); int mode = 0, span = 1; bool dual = false; double pw, ph; double scale = 1; WindowState was;
+    Dictionary<int, int> previous = new Dictionary<int, int>();
+    // The single page starts at client width. A spread starts fully visible.
+    int mode = 1, otherMode = 0, span = 1;
+    bool dual;
+    double pw, ph, scale = 1, otherScale = 1;
+    WindowState was;
     Point down; double startX, startY;
     Button highlighted;
     [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int val, int size);
@@ -223,9 +228,10 @@ partial class Reader
                 ShowAtlas(0, false);
                 return;
             }
-            mode = 0;
+            mode = dual ? 0 : 1;
+            otherMode = dual ? 1 : 0;
             Go(b.First >= 0 ? b.First : last);
-            Say("自动适屏   ·   移到顶边显示工具栏   ·   轻按 Shift 开关放大镜");
+            Say(dual ? "双页适屏   ·   P 切到单页" : "单页适宽   ·   R 看整页   ·   P 切到双页");
             try
             {
                 var cover = await Task.Run(() => b.Pages[0].Load(115));
@@ -309,6 +315,8 @@ partial class Reader
     {
         previous.Clear();
         dual = !dual;
+        (mode, otherMode) = (otherMode, mode);
+        (scale, otherScale) = (otherScale, scale);
         Btn("Pair").Content = dual ? "双页" : "单页";
         Btn("Pair").Foreground = dual ? Ice : White;
         Btn("Pair").Background = dual ? Select : Brushes.Transparent;
@@ -536,9 +544,9 @@ partial class Reader
         }
         SetSidebar(false);
         Bars(false);
-        SetMode(0);
+        Resize();
         if (full)
-            Say("完整适屏   ·   移到顶边显示工具栏   ·   F 退出全屏");
+            Say("移到顶边显示工具栏   ·   F 退出全屏");
     }
     void SetMode(int m)
     {

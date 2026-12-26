@@ -355,8 +355,8 @@ partial class Reader
         else if (!plain) return false;
         else if (k == Key.Escape && sidebar) SetSidebar(false);
         else if (k == Key.Escape && lensOn) ToggleLens();
-        else if (k == Key.Escape && mode != 0) SetMode(0);
         else if (k == Key.Escape && full) Fullscreen();
+        else if (k == Key.Escape && mode != 0) SetMode(0);
         else if (k == Key.Tab) { if (!repeat) Panel(); }
         else if (k == Key.Q || k == Key.E)
         {

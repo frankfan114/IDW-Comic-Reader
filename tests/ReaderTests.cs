@@ -225,6 +225,7 @@ partial class Reader
         var root = (FrameworkElement)window.Content;
         var bitmap = BitmapSource.Create(90, 140, 96, 96, PixelFormats.Bgra32, null, new byte[90 * 140 * 4], 90 * 4);
         bitmap.Freeze();
+        if (r.dual || r.mode != 1) throw new Exception("Must launch with a single fit-width page");
         foreach (var size in new[] { new Size(2560, 1369), new Size(980, 700), new Size(1080, 1920), new Size(680, 500) })
         {
             foreach (bool bars in new[] { true, false })
@@ -234,6 +235,16 @@ partial class Reader
                 root.Measure(size);
                 root.Arrange(new Rect(size));
                 root.UpdateLayout();
+                r.mode = 1;
+                r.DisplayPages(bitmap, null);
+                r.Resize();
+                root.Measure(size);
+                root.Arrange(new Rect(size));
+                root.UpdateLayout();
+                if (Math.Abs(r.picture.ActualWidth - size.Width) > 1 || r.view.ScrollableWidth > 1 ||
+                    Math.Abs(r.picture.ActualHeight - size.Width * 140 / 90) > 1)
+                    throw new Exception("Fit width lost the page edges or aspect ratio: " + size);
+                r.mode = 0;
                 r.DisplayPages(bitmap, bitmap);
                 r.Resize();
                 root.Measure(size);
@@ -245,7 +256,10 @@ partial class Reader
                     throw new Exception("Unused space on both axes");
             }
         }
-        Console.WriteLine("Verified WPF spread layout with overlay controls visible and hidden");
+        r.mode = 1;
+        r.DisplayPages(bitmap, null);
+        r.Resize();
+        Console.WriteLine("Verified single-page fit width and full spreads with overlay controls visible and hidden");
         r.book = Book.Guided(null);
         r.part = -1;
         r.jump = r.Find<System.Windows.Controls.TextBox>("Jump");
@@ -286,8 +300,12 @@ partial class Reader
                         throw new Exception("Clipped diagram button: " + id);
                 }
                 r.Bars(false);
+                if (r.Find<FrameworkElement>("EdgeTools").Visibility == Visibility.Visible)
+                    throw new Exception("Fit-width pages must have no gutter controls");
+                r.SetMode(0);
                 if (size.Width > 2000 && r.Find<FrameworkElement>("EdgeTools").Visibility != Visibility.Visible)
-                    throw new Exception("Missing gutter controls");
+                    throw new Exception("Missing gutter controls beside the fitted page");
+                r.SetMode(1);
             }
             Console.WriteLine("Verified both diagram buttons in four locations");
             void Verify(bool pass, string reason)
@@ -298,12 +316,12 @@ partial class Reader
                 => r.HandleKey(k, mods, repeat, typing);
             Verify(!Press(Key.F, typing: true) && !Press(Key.D9, typing: true) && !Press(Key.NumPad4, typing: true), "typing");
             Verify(!Press(Key.F1) && !Press(Key.F2) && !Press(Key.F11) && !Press(Key.F, ModifierKeys.Control), "reserved keys");
-            Verify(Press(Key.F) && r.full && window.WindowStyle == WindowStyle.None, "fullscreen");
+            Verify(Press(Key.F) && r.full && r.mode == 1 && window.WindowStyle == WindowStyle.None, "fullscreen");
             Verify(Press(Key.F, repeat: true) && r.full, "ignore repeat");
-            Verify(Press(Key.F) && !r.full, "leave fullscreen");
+            Verify(Press(Key.F) && !r.full && r.mode == 1, "leave fullscreen at fit width");
             Verify(Press(Key.Enter, ModifierKeys.Control) && r.full && Press(Key.Escape) && !r.full, "fullscreen alternative");
             Verify(!r.dual && (string)r.Btn("Pair").Content == "单页", "single page at startup");
-            Verify(Press(Key.P) && r.dual && Press(Key.P, repeat: true) && r.dual && Press(Key.P) && !r.dual, "page mode");
+            Verify(Press(Key.P) && r.dual && r.mode == 0 && Press(Key.P, repeat: true) && r.dual && Press(Key.P) && !r.dual && r.mode == 1, "page mode remembers fit width");
             foreach (int i in Enumerable.Range(0, 10))
             foreach (var row in new[] { Key.D0, Key.NumPad0 })
             foreach (var modifier in new[] { ModifierKeys.None, ModifierKeys.Control })

@@ -228,7 +228,7 @@ partial class Reader
             return;
         }
         RefreshSpread(false);
-        picture.Width = mode == 0 ? Math.Min(width, pw * scale) : pw * scale;
+        picture.Width = mode == 1 ? width : mode == 0 ? Math.Min(width, pw * scale) : pw * scale;
         picture.Height = mode == 0 ? Math.Min(height, ph * scale) : ph * scale;
         if (mode == 0)
         {
