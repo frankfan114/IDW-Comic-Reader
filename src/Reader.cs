@@ -50,7 +50,7 @@ partial class Reader
     Dictionary<int, BitmapSource> cache = new Dictionary<int, BitmapSource>();
     Book book;
     int pos, part, expanded = 0, version = 0;
-    bool sidebar = false, full = false, busy = false, pending = false, seeking = false, dragging = false, went = false;
+    bool sidebar = false, full = false, busy = false, pending = false, seeking = false, dragging = false, panning = false;
     Dictionary<int, int> previous = new Dictionary<int, int>(); int mode = 0, span = 1; bool dual = true; double pw, ph; double scale = 1; WindowState was;
     Point down; double startX, startY;
     Button highlighted;
@@ -145,12 +145,7 @@ partial class Reader
         track.MouseMove += (s, e) => { if (seeking) Seek(e, false); };
         track.MouseLeftButtonUp += (s, e) => { if (!seeking) return; seeking = false; track.ReleaseMouseCapture(); Seek(e, true); };
         track.LostMouseCapture += (s, e) => { seeking = false; };
-        view.PreviewMouseWheel += Wheel;
-        view.PreviewMouseLeftButtonDown += (s, e) => { if (sidebar) { SetSidebar(false); e.Handled = true; return; } view.Focusable = true; view.Focus(); down = e.GetPosition(view); dragging = true; HideLens(); went = false; startX = view.HorizontalOffset; startY = view.VerticalOffset; view.CaptureMouse(); e.Handled = true; };
-        view.MouseMove += (s, e) => { if (!dragging) return; var diff = e.GetPosition(view) - down; if (diff.Length > 5) went = true; if (went) { view.ScrollToHorizontalOffset(startX - diff.X); view.ScrollToVerticalOffset(startY - diff.Y); } };
-        view.PreviewMouseLeftButtonUp += (s, e) => { if (!dragging) return; dragging = false; view.ReleaseMouseCapture(); if (!went) Turn(e.GetPosition(view).X < view.ActualWidth * .46 ? -1 : 1); e.Handled = true; };
-        view.LostMouseCapture += (s, e) => { dragging = false; ResumeLens(); };
-        view.MouseRightButtonUp += (s, e) => { if (full) Fullscreen(); else Panel(); };
+        SetupPageMouse();
         SetupRoutes();
         SetupSurface();
         w.Loaded += (s, e) => Start(args);
@@ -560,19 +555,59 @@ partial class Reader
         view.ScrollToHorizontalOffset(x * view.ExtentWidth - view.ViewportWidth / 2);
         view.ScrollToVerticalOffset(y * view.ExtentHeight - view.ViewportHeight / 2);
     }
-    void Wheel(object sender, MouseWheelEventArgs e)
+    void SetupPageMouse()
     {
-        e.Handled = true;
-        if (Keyboard.Modifiers.HasFlag(ModifierKeys.Control))
+        view.PreviewMouseWheel += (s, e) =>
         {
-            if (lensOn) SetLensZoom(lensZoom + (e.Delta > 0 ? 1 : -1));
-            else Zoom(e.Delta > 0 ? 1.15 : 1 / 1.15);
+            e.Handled = true;
+            ScrollPage(e.Delta, Keyboard.Modifiers.HasFlag(ModifierKeys.Control));
+        };
+        view.PreviewMouseLeftButtonDown += (s, e) =>
+        {
+            e.Handled = true;
+            if (sidebar) { SetSidebar(false); return; }
+            view.Focusable = true;
+            view.Focus();
+            if (view.ScrollableWidth <= 1 && view.ScrollableHeight <= 1) return;
+            down = e.GetPosition(view);
+            startX = view.HorizontalOffset;
+            startY = view.VerticalOffset;
+            panning = false;
+            dragging = view.CaptureMouse();
+            if (dragging) HideLens();
+        };
+        view.MouseMove += (s, e) =>
+        {
+            if (!dragging) return;
+            var diff = e.GetPosition(view) - down;
+            if (!panning && diff.Length <= 5) return;
+            panning = true;
+            view.ScrollToHorizontalOffset(startX - diff.X);
+            view.ScrollToVerticalOffset(startY - diff.Y);
+        };
+        view.PreviewMouseLeftButtonUp += (s, e) =>
+        {
+            e.Handled = true;
+            if (!dragging) return;
+            dragging = false;
+            view.ReleaseMouseCapture();
+        };
+        view.LostMouseCapture += (s, e) => { dragging = false; ResumeLens(); };
+        view.MouseRightButtonUp += (s, e) => { if (full) Fullscreen(); else Panel(); };
+    }
+    void ScrollPage(int delta, bool control)
+    {
+        if (delta == 0) return;
+        if (control)
+        {
+            if (lensOn) SetLensZoom(lensZoom + (delta > 0 ? 1 : -1));
+            else Zoom(delta > 0 ? 1.15 : 1 / 1.15);
             return;
         }
-        int dir = e.Delta < 0 ? 1 : -1;
-        if (mode != 0 && view.ScrollableHeight > 1 && ((dir > 0 && view.VerticalOffset < view.ScrollableHeight - 1) || (dir < 0 && view.VerticalOffset > 1)))
-            view.ScrollToVerticalOffset(view.VerticalOffset + dir * Math.Max(60, view.ViewportHeight * .22));
-        else
-            Turn(dir);
+        // Wheel input stays within the current page, including both scroll boundaries.
+        if (mode == 0 || view.ScrollableHeight <= 1) return;
+        double step = Math.Max(60, view.ViewportHeight * .22);
+        double offset = view.VerticalOffset + (delta < 0 ? step : -step);
+        view.ScrollToVerticalOffset(Math.Max(0, Math.Min(view.ScrollableHeight, offset)));
     }
 }

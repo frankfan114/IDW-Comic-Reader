@@ -457,6 +457,68 @@ partial class Reader
             r.lensOn = false;
             r.save.Stop();
             Console.WriteLine("Verified WASD and arrow repeats on single pages and spreads, with and without the lens");
+            r.SetupPageMouse();
+            void Wheel(int delta)
+            {
+                var wheel = new MouseWheelEventArgs(Mouse.PrimaryDevice, 0, delta) { RoutedEvent = UIElement.PreviewMouseWheelEvent };
+                r.view.RaiseEvent(wheel);
+                Verify(wheel.Handled && r.pos == 60, "wheel stays on current page");
+            }
+            void ReleasePage()
+            {
+                var up = new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left) { RoutedEvent = UIElement.PreviewMouseLeftButtonUpEvent };
+                r.view.RaiseEvent(up);
+                Verify(up.Handled && !r.dragging && r.pos == 60, "release without turning");
+            }
+            foreach (bool pair in new[] { false, true })
+            {
+                r.dual = pair;
+                r.mode = 0;
+                PrimePages();
+                r.Go(60);
+                foreach (bool lens in new[] { false, true })
+                {
+                    r.lensOn = lens;
+                    Wheel(-120);
+                    Wheel(120);
+                    ReleasePage();
+                    r.dragging = true;
+                    ReleasePage();
+                }
+            }
+            int zoom = r.lensZoom;
+            r.ScrollPage(120, true);
+            Verify(r.lensZoom == zoom + 1 && r.pos == 60, "Ctrl+wheel zooms lens");
+            r.lensOn = false;
+            // Start from 1:1 on an image taller than the viewport, below the maximum zoom.
+            var tall = BitmapSource.Create(760, 1300, 96, 96, PixelFormats.Bgra32, null, new byte[760 * 1300 * 4], 760 * 4);
+            r.DisplayPages(tall, null);
+            r.SetMode(2);
+            r.ScrollPage(120, true);
+            Verify(Math.Abs(r.scale - 1.15) < 1e-6 && r.pos == 60, "Ctrl+wheel zooms page");
+            void LayoutPage()
+            {
+                var size = new Size(960, 660);
+                root.Measure(size);
+                root.Arrange(new Rect(size));
+                root.UpdateLayout();
+            }
+            LayoutPage();
+            r.view.ScrollToTop();
+            LayoutPage();
+            Verify(r.view.ScrollableHeight > 1, "tall test page");
+            Wheel(120);
+            LayoutPage();
+            Verify(r.view.VerticalOffset == 0, "top boundary");
+            Wheel(-120);
+            LayoutPage();
+            Verify(r.view.VerticalOffset > 0, "scroll inside page");
+            r.view.ScrollToBottom();
+            LayoutPage();
+            Wheel(-120);
+            LayoutPage();
+            Verify(Math.Abs(r.view.VerticalOffset - r.view.ScrollableHeight) < 1, "bottom boundary");
+            Console.WriteLine("Verified clicks, wheel boundaries, in-page scrolling and Ctrl+wheel zoom");
             string old = Path.Combine(temp, "页间书库.yj.xml"), current = Path.Combine(temp, Shelf.FileName);
             File.WriteAllText(old, "");
             Verify(Shelf.MappingAt(temp) == old, "existing library");
