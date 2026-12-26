@@ -101,7 +101,7 @@
      <Button Name="Scale" Content="100%" Width="58" FontFamily="Segoe UI" Padding="6,6" FontSize="13" ToolTip="原始尺寸   1"/>
      <Button Name="Plus" Style="{StaticResource glyph}" Content="&#xE710;" ToolTip="放大   Ctrl + ↑"/>
      <Border Background="{DynamicResource Rule}" Width="1" Height="19" Margin="9,0"/>
-     <Button Name="LensMenu" Foreground="{DynamicResource Ice}" Background="{DynamicResource Chip}" Padding="9,6" FontSize="13" ToolTip="设置放大镜的倍率和单页宽度，轻按 Shift 开关"/>
+     <Button Name="LensMenu" Foreground="{DynamicResource Ice}" Background="{DynamicResource Chip}" Padding="9,6" FontSize="13" ToolTip="设置放大镜的倍率和取景宽度，轻按 Shift 开关"/>
      <Button Name="Help" Padding="6,3" ToolTip="阅读快捷键与放大镜设置   9" AutomationProperties.Name="阅读快捷键">
       <Border Width="23" Height="23" CornerRadius="12" BorderThickness="1.5" BorderBrush="{DynamicResource Muted}">
        <TextBlock Text="?" FontFamily="Segoe UI" FontSize="15" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource Strong}"/>
@@ -133,6 +133,11 @@
    <Border Name="Lens" Background="{DynamicResource Paper}" Visibility="Collapsed" HorizontalAlignment="Left" VerticalAlignment="Top" IsHitTestVisible="False" BorderThickness="2" CornerRadius="4" BorderBrush="{DynamicResource Ice}" Panel.ZIndex="4">
      <Border.Effect><DropShadowEffect BlurRadius="16" ShadowDepth="1" Opacity=".7"/></Border.Effect>
      <Border Name="LensImage" IsHitTestVisible="False" RenderOptions.BitmapScalingMode="HighQuality"/>
+   </Border>
+   <Border Name="LensLimit" Visibility="Collapsed" IsHitTestVisible="False" Panel.ZIndex="5"
+           HorizontalAlignment="Center" VerticalAlignment="Top" Background="{DynamicResource Tip}"
+           CornerRadius="5" Padding="10,4">
+    <TextBlock Name="ActualLensZoom" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Strong}"/>
    </Border>
    <TextBlock Name="Problem" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="450" Foreground="{DynamicResource Text}" VerticalAlignment="Center" HorizontalAlignment="Center"/>
    <Border Name="Tip" Visibility="Collapsed" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="10,16" CornerRadius="7" Background="{DynamicResource Tip}" Padding="16,9" IsHitTestVisible="False">
@@ -269,7 +274,7 @@
      <Button Name="LensDetails" DockPanel.Dock="Right" Content="放大镜设置  ›" Padding="16,8" Foreground="{DynamicResource Ice}" Background="{DynamicResource Chip}" VerticalAlignment="Center"/>
      <StackPanel VerticalAlignment="Center">
       <TextBlock Name="LensHeading" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource Strong}"/>
-      <TextBlock Text="轻按 Shift 开启，再按一次关闭。Ctrl + 滚轮调倍率。" TextWrapping="Wrap" FontSize="13" Foreground="{DynamicResource Muted}" Margin="0,4,6,0"/>
+      <TextBlock Text="Shift 开关　↑ ↓ 或 W S 移动　Ctrl + 滚轮调倍率" TextWrapping="Wrap" FontSize="13" Foreground="{DynamicResource Muted}" Margin="0,4,6,0"/>
      </StackPanel>
     </DockPanel>
    </Border>
@@ -287,8 +292,8 @@
      <StackPanel>
       <DockPanel Margin="3,0,3,9">
        <TextBlock Name="WidthValue" Foreground="{DynamicResource Ice}" FontWeight="Bold" DockPanel.Dock="Right" FontSize="17"/>
-       <TextBlock FontSize="16" Foreground="{DynamicResource Strong}" FontWeight="SemiBold" Text="镜框宽度"/>
-       <TextBlock Margin="14,2,0,0" FontSize="13" Foreground="{DynamicResource Muted}" Text="100% 等于一页的显示宽度"/>
+       <TextBlock FontSize="16" Foreground="{DynamicResource Strong}" FontWeight="SemiBold" Text="取景宽度"/>
+       <TextBlock Margin="14,2,0,0" FontSize="13" Foreground="{DynamicResource Muted}" Text="100% 看全单页左右两边"/>
       </DockPanel>
       <UniformGrid Columns="10" Name="LensChoices"/>
      </StackPanel>
@@ -296,7 +301,7 @@
     <DockPanel Margin="0,15,0,0">
      <Button Name="LensSwitch" DockPanel.Dock="Right" Padding="16,9" FontWeight="SemiBold" Background="{DynamicResource Ice}" Foreground="{DynamicResource FocusText}"/>
      <Button Name="LensReset" DockPanel.Dock="Right" Padding="12,9" Margin="0,0,8,0" Background="{DynamicResource Slate}" Content="恢复默认"/>
-     <TextBlock Margin="3,0,6,0" Foreground="{DynamicResource Muted}" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center" Text="自动保存。开启后按 Ctrl + 滚轮调整倍率。"/>
+     <TextBlock Margin="3,0,6,0" Foreground="{DynamicResource Muted}" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center" Text="镜框随倍率缩放。窗口太窄时自动降低倍率，保留取景范围。"/>
     </DockPanel>
    </StackPanel>
   </Grid>

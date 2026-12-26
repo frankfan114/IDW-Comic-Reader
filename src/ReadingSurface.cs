@@ -43,6 +43,10 @@ partial class Reader
 {
     BitmapSource leftPage, rightPage;
     SpreadLayout spread;
+    // Store the keyboard focus in page coordinates so it survives reflow and zoom changes.
+    Point? keyboardLens;
+    bool keyboardSecond;
+    Point parkedMouse;
     bool stacked, controls = true;
     DispatcherTimer chromeTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1500) };
     static readonly string[] MapNames = { "Time", "Metro" };
@@ -82,6 +86,12 @@ partial class Reader
         {
             if (helpVisible || atlasVisible || sidebar || dragging || seeking)
                 return;
+            if (keyboardLens.HasValue)
+            {
+                // Layout changes can synthesize mouse moves without actual pointer movement.
+                if ((e.GetPosition(w) - parkedMouse).LengthSquared < 4) return;
+                keyboardLens = null;
+            }
             Point p = e.GetPosition(stage);
             if (p.Y <= 9 || p.Y >= stage.ActualHeight - 9 ||
                (controls && (p.Y <= 50 || p.Y >= stage.ActualHeight - 65)))
@@ -103,7 +113,7 @@ partial class Reader
         w.PreviewMouseWheel += (s, e) => pendingShift = Key.None;
         w.Deactivated += (s, e) => { pendingShift = Key.None; HideLens(); };
         w.Activated += (s, e) => ResumeLens();
-        stage.MouseLeave += (s, e) => HideLens();
+        stage.MouseLeave += (s, e) => { if (!keyboardLens.HasValue) HideLens(); };
         view.ScrollChanged += (s, e) => ResumeLens();
         w.DpiChanged += (s, e) => w.Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(Resize));
         w.Closed += (s, e) => chromeTimer.Stop();
@@ -170,6 +180,11 @@ partial class Reader
     }
     void DisplayPages(BitmapSource first, BitmapSource second)
     {
+        if (keyboardLens.HasValue)
+        {
+            keyboardSecond = false;
+            keyboardLens = new Point(.5, 0);
+        }
         leftPage = first;
         rightPage = second;
         picture.Source = first;
@@ -235,28 +250,63 @@ partial class Reader
         return new Rect(source.X * x, source.Y * y, source.Width * x, source.Height * y);
     }
 
-    static (Rect Frame, Rect Sample, Rect Viewport) LensGeometry(Size screen, Rect page, Point pointer, Point at, int size, int zoom)
+    static (Rect Frame, Rect Sample, double ActualZoom) LensGeometry(Size screen, Rect page, Point pointer, Point at, int size, int zoom)
     {
-        const double border = 4;
-        double target = page.Width * LensWidths[size];
-        double width = Math.Min(screen.Width, Math.Max(border + 1, target));
-        double height = Math.Min(screen.Height, Math.Max(border + 1, target * .58));
+        const double border = 4; // 2 DIPs on each side, outside the sampled content.
+        double u = LensWidths[size];
+        double sourceWidth = page.Width * u;
+        double inner = Math.Min(screen.Width - border, sourceWidth * LensZooms[zoom]);
+        double actualZoom = inner / sourceWidth;
+        double height = Math.Min(screen.Height - border, Math.Min(inner * .58, page.Height * actualZoom));
+        double v = Math.Min(1, height / (page.Height * actualZoom));
         double Place(double center, double length, double limit) => Math.Max(0, Math.Min(limit - length, center - length / 2));
-        var frame = new Rect(Place(pointer.X, width, screen.Width), Place(pointer.Y, height, screen.Height), width, height);
-        // If the whole page fits at the chosen zoom, center it without stretching it to fill the lens.
-        double rx = (width - border) / (page.Width * LensZooms[zoom]);
-        double ry = (height - border) / (page.Height * LensZooms[zoom]);
-        double u = Math.Min(1, rx), v = Math.Min(1, ry);
+        var frame = new Rect(Place(pointer.X, inner + border, screen.Width),
+            Place(pointer.Y, height + border, screen.Height), inner + border, height + border);
         double x = (at.X - page.X) / page.Width, y = (at.Y - page.Y) / page.Height;
         var sample = new Rect(Place(x, u, 1), Place(y, v, 1), u, v);
-        double vw = Math.Min(1, 1 / rx), vh = Math.Min(1, 1 / ry);
-        var viewport = new Rect((1 - vw) / 2, (1 - vh) / 2, vw, vh);
-        return (frame, sample, viewport);
+        return (frame, sample, actualZoom);
+    }
+
+    Rect LensPage(bool second) => ShownPage(second ? spread.Second : spread.First, spread, picture.RenderSize);
+    static Point PagePoint(Rect page, Point focus) => new Point(page.X + page.Width * focus.X, page.Y + page.Height * focus.Y);
+
+    void MoveLens(int direction)
+    {
+        if (picture.Source == null || leftPage == null || picture.ActualWidth < 1 || picture.ActualHeight < 1 ||
+            stage.ActualWidth < 32 || stage.ActualHeight < 32 || dragging || seeking || awaitingPage) return;
+
+        if (!keyboardLens.HasValue)
+        {
+            parkedMouse = Mouse.GetPosition(w);
+            Point at = Mouse.GetPosition(picture);
+            keyboardSecond = picture.IsMouseOver && rightPage != null && LensPage(true).Contains(at);
+            var start = LensPage(keyboardSecond);
+            keyboardLens = picture.IsMouseOver && start.Contains(at)
+                ? new Point((at.X - start.X) / start.Width, (at.Y - start.Y) / start.Height)
+                : new Point(.5, .5);
+        }
+        var page = LensPage(keyboardSecond);
+        Point focus = keyboardLens.Value;
+        var box = LensGeometry(stage.RenderSize, page, new Point(), PagePoint(page, focus), lensSize, lensZoom).Sample;
+        // Step from the visible crop, not the raw pointer. Reverse immediately at either edge.
+        double step = Math.Min(.03, box.Height * .10);
+        focus.Y = Math.Max(0, Math.Min(1 - box.Height, box.Top + direction * step)) + box.Height / 2;
+        keyboardLens = focus;
+        if (controls) Bars(false);
+        PaintKeyboardLens();
+    }
+
+    void PaintKeyboardLens()
+    {
+        var page = LensPage(keyboardSecond);
+        Point at = PagePoint(page, keyboardLens.Value);
+        PaintLens(at, page, keyboardSecond);
     }
 
     void HideLens()
     {
         Show("Lens", false);
+        Show("LensLimit", false);
         Find<Border>("LensImage").Background = null;
     }
     void ResumeLens()
@@ -267,24 +317,25 @@ partial class Reader
     {
         if (!lensOn || !w.IsActive || helpVisible || sidebar || atlasVisible || dragging || seeking ||
             stage.ActualWidth < 32 || stage.ActualHeight < 32 || picture.Source == null || leftPage == null ||
-            !picture.IsMouseOver || !picture.IsVisible || picture.ActualWidth < 1 || picture.ActualHeight < 1)
+            (!keyboardLens.HasValue && !picture.IsMouseOver) || !picture.IsVisible || awaitingPage || picture.ActualWidth < 1 || picture.ActualHeight < 1)
         {
             HideLens();
             return;
         }
-        PaintLens(Mouse.GetPosition(stage), Mouse.GetPosition(picture));
+        if (keyboardLens.HasValue) PaintKeyboardLens();
+        else PaintLens(Mouse.GetPosition(picture));
     }
-    void PaintLens(Point mouse, Point at)
+    void PaintLens(Point at)
     {
-        var page = ShownPage(spread.First, spread, picture.RenderSize);
-        var source = leftPage;
-        if (!page.Contains(at))
-        {
-            page = ShownPage(spread.Second, spread, picture.RenderSize);
-            if (rightPage == null || !page.Contains(at)) { HideLens(); return; }
-            source = rightPage;
-        }
-        var (frame, box, viewport) = LensGeometry(stage.RenderSize, page, mouse, at, lensSize, lensZoom);
+        bool second = !LensPage(false).Contains(at);
+        if (second && (rightPage == null || !LensPage(true).Contains(at))) { HideLens(); return; }
+        PaintLens(at, LensPage(second), second);
+    }
+    void PaintLens(Point at, Rect page, bool second)
+    {
+        var source = second ? rightPage : leftPage;
+        var pointer = picture.TranslatePoint(at, stage);
+        var (frame, box, actualZoom) = LensGeometry(stage.RenderSize, page, pointer, at, lensSize, lensZoom);
         var lens = Find<Border>("Lens");
         lens.Width = frame.Width;
         lens.Height = frame.Height;
@@ -292,9 +343,16 @@ partial class Reader
         Find<Border>("LensImage").Background = new ImageBrush(source)
         {
             Viewbox = box, ViewboxUnits = BrushMappingMode.RelativeToBoundingBox,
-            Viewport = viewport, ViewportUnits = BrushMappingMode.RelativeToBoundingBox,
             Stretch = Stretch.Fill, TileMode = TileMode.None
         };
+        bool limited = actualZoom + .0001 < LensZooms[lensZoom];
+        Show("LensLimit", limited);
+        if (limited)
+        {
+            Txt("ActualLensZoom").Text = $"适应窗口  {actualZoom:0.##}×   ·   取景 {WidthText(lensSize)}";
+            double y = frame.Top >= 34 ? frame.Top - 32 : Math.Min(stage.ActualHeight - 30, frame.Bottom + 4);
+            Find<Border>("LensLimit").Margin = new Thickness(0, y, 0, 0);
+        }
         Show("Lens", true);
     }
 }

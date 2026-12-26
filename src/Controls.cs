@@ -7,32 +7,41 @@ using System.Windows.Media;
 
 partial class Reader
 {
-    // Width is a fraction of the page under the pointer, zoom is relative to its on-screen image.
-    static readonly double[] LensWidths = { .25, .35, .50, .60, .75, .85, 1, 1.1, 1.25, 1.5 };
+    // Width selects the source region before magnification. A full-width crop always includes both edges.
+    static readonly double[] LensWidths = { .10, .20, .25, .35, .40, .50, .60, .75, .85, 1 };
     static readonly double[] LensZooms = { .5, .75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4 };
-    static readonly int[] QuickWidths = { 2, 4, 6, 8 };
-    int lensSize = 6, lensZoom = 6;
+    static readonly int[] QuickWidths = { 2, 5, 7, 9 };
+    const int FullPageWidth = 9, DefaultZoom = 6;
+    int lensSize = FullPageWidth, lensZoom = DefaultZoom;
     bool lensOn;
     Key pendingShift = Key.None;
     bool helpVisible => Find<Grid>("HelpOverlay").Visibility == Visibility.Visible;
 
     static string ZoomText(int i) => LensZooms[i].ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + "×";
     static string WidthText(int i) => Math.Round(LensWidths[i] * 100) + "%";
+    static int ReadLensWidth(string saved)
+    {
+        // Migrate older frame presets. Anything wider than one page now selects the entire page.
+        int old = Array.IndexOf(new[] { "小", "中", "大", "特大" }, saved);
+        if (old >= 0) return QuickWidths[old];
+        for (int i = 0; i < LensWidths.Length; ++i)
+            if (saved == WidthText(i)) return i;
+        return FullPageWidth;
+    }
+
     void SetupControls()
     {
         On("Help", () => ShowHelp(false));
         On("LensMenu", () => ShowHelp(true));
         On("LensDetails", () => ShowHelp(true));
         On("LensSwitch", () => { CloseHelp(); ToggleLens(); });
-        On("LensReset", () => { lensSize = lensZoom = 6; RefreshLensControls(true); });
+        On("LensReset", () => { lensSize = FullPageWidth; lensZoom = DefaultZoom; RefreshLensControls(true); });
         On("HelpClose", CloseHelp);
         Find<Border>("HelpShade").MouseLeftButtonDown += (s, e) => { e.Handled = true; CloseHelp(); };
-        string savedWidth = Option("lens.txt").Trim(), savedZoom = Option("lens-zoom.txt").Trim();
-        int old = Array.IndexOf(new[] { "小", "中", "大", "特大" }, savedWidth);
-        if (old >= 0) lensSize = QuickWidths[old];
+        lensSize = ReadLensWidth(Option("lens.txt").Trim());
+        string savedZoom = Option("lens-zoom.txt").Trim();
         for (int i = 0; i < LensWidths.Length; ++i)
         {
-            if (savedWidth == WidthText(i)) lensSize = i;
             if (savedZoom == ZoomText(i)) lensZoom = i;
             int selected = i;
             AddLensChoice("LensChoices", WidthText(i), () => SetLensSize(selected));
@@ -73,7 +82,7 @@ partial class Reader
         menu.Background = lensOn ? Ice : Paint("Chip");
         menu.Foreground = lensOn ? Ink : Ice;
         Btn("LensSwitch").Content = lensOn ? "关闭放大镜" : "开启放大镜";
-        Txt("LensHeading").Text = "放大镜  ·  " + zoom + "    单页宽度 " + width;
+        Txt("LensHeading").Text = "放大镜  ·  " + zoom + "    取景宽度 " + width;
         Txt("WidthValue").Text = width;
         Txt("ZoomValue").Text = zoom;
         SelectLensOption("LensChoices", lensSize);
@@ -82,7 +91,7 @@ partial class Reader
         {
             SaveOption("lens.txt", width);
             SaveOption("lens-zoom.txt", zoom);
-            if (!helpVisible) Say("放大镜 " + zoom + "    ·    单页宽度 " + width);
+            if (!helpVisible) Say("放大镜 " + zoom + "    ·    取景宽度 " + width);
         }
         if (lensOn && !helpVisible) Magnify();
     }
@@ -99,10 +108,11 @@ partial class Reader
     void ToggleLens()
     {
         lensOn = !lensOn;
+        keyboardLens = null;
         if (!lensOn) HideLens();
         RefreshLensControls(false);
         if (picture.Source != null)
-            Say(lensOn ? "放大镜已开启    ·    再按 Shift 关闭" : "放大镜已关闭");
+            Say(lensOn ? "↑ ↓ 或 W S 移动放大镜    ·    A D 翻页    ·    Shift 关闭" : "放大镜已关闭");
     }
 
     // Decide on key-up so holding Shift for a navigation chord never toggles the lens.
@@ -142,7 +152,7 @@ partial class Reader
         Find<Border>("HelpCard").MaxWidth = lensOnly ? 740 : 800;
         Show("LensSettings", lensOnly);
         Show("LensSummary", !lensOnly);
-        Txt("HelpNote").Text = lensOnly ? "单击 Shift 开启或关闭。镜框以鼠标所在的单页为准。" : "点击可直接执行。W A S D 与方向键对应，数字也支持小键盘。";
+        Txt("HelpNote").Text = lensOnly ? "轻按 Shift 开关。用 ↑ ↓ 或 W S 移动，A D 继续翻页。" : "点击可直接执行。W A S D 与方向键对应，数字也支持小键盘。";
         Show("HelpScroll", !lensOnly);
         if (!lensOnly)
         {
@@ -350,7 +360,9 @@ partial class Reader
         else if (k == Key.Up || k == Key.Down)
         {
             var d = k == Key.Down ? 1 : -1;
-            if (mode != 0 && view.ScrollableHeight > 1)
+            if (lensOn && !sidebar)
+                MoveLens(d);
+            else if (mode != 0 && view.ScrollableHeight > 1)
                 view.ScrollToVerticalOffset(view.VerticalOffset + d * 100);
             else Turn(d);
         }

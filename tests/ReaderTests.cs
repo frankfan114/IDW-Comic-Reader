@@ -327,7 +327,7 @@ partial class Reader
                 Press(key, ModifierKeys.Shift, repeat: true);
                 r.ShiftUp(key, false);
             }
-            Verify(!r.lensOn && r.lensSize == 6 && r.lensZoom == 6, "initial lens");
+            Verify(!r.lensOn && LensWidths[r.lensSize] == 1 && LensZooms[r.lensZoom] == 2, "initial lens");
             ShiftTap(Key.LeftShift);
             Verify(r.lensOn && Press(Key.W, ModifierKeys.Control) && r.lensZoom == 7, "tap and zoom");
             Verify(Press(Key.S, ModifierKeys.Control) && r.lensZoom == 6, "zoom down");
@@ -343,7 +343,9 @@ partial class Reader
             Press(Key.LeftShift, ModifierKeys.Shift, typing: true);
             r.ShiftUp(Key.LeftShift, true);
             Verify(!r.lensOn, "Shift when typing");
-            Verify(Press(Key.NumPad4, ModifierKeys.Control) && r.lensSize == 8, "lens shortcut");
+            Verify(ReadLensWidth("150%") == FullPageWidth && ReadLensWidth("100%") == FullPageWidth, "full width migration");
+            Verify(Press(Key.NumPad1, ModifierKeys.Control) && LensWidths[r.lensSize] == .25, "quarter width shortcut");
+            Verify(Press(Key.NumPad4, ModifierKeys.Control) && LensWidths[r.lensSize] == 1, "full width shortcut");
             void Click(Button b) => b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Click(r.Btn("LensMenu"));
             var widths = r.Find<System.Windows.Controls.Primitives.UniformGrid>("LensChoices");
@@ -358,7 +360,7 @@ partial class Reader
             }
             Click(r.Btn("LensReset"));
             Click(r.Btn("LensSwitch"));
-            Verify(!r.helpVisible && r.lensSize == 6 && r.lensZoom == 6 && r.lensOn, "lens reset");
+            Verify(!r.helpVisible && LensWidths[r.lensSize] == 1 && LensZooms[r.lensZoom] == 2 && r.lensOn, "lens reset");
             Verify(Press(Key.Escape) && !r.lensOn, "escape closes lens");
             int checks = 0;
             foreach (var size in new[] { new Size(680, 460), new Size(1920, 1080), new Size(3840, 2160), new Size(1080, 1920) })
@@ -374,12 +376,15 @@ partial class Reader
                     {
                         var lens = LensGeometry(size, page, corner, corner, i, j);
                         Verify(new Rect(size).Contains(lens.Frame), "lens bounds");
-                        Verify(Math.Abs(lens.Frame.Width - Math.Min(size.Width, page.Width * LensWidths[i])) < 1e-6, "single page width");
-                        var unit = new Rect(0, 0, 1, 1);
-                        Verify(unit.Contains(lens.Sample) && unit.Contains(lens.Viewport), "lens source");
-                        double x = (lens.Frame.Width - 4) * lens.Viewport.Width / lens.Sample.Width / page.Width;
-                        double y = (lens.Frame.Height - 4) * lens.Viewport.Height / lens.Sample.Height / page.Height;
-                        Verify(Math.Abs(x - LensZooms[j]) < 1e-6 && Math.Abs(y - x) < 1e-6, "true magnification");
+                        Verify(Math.Abs(lens.Sample.Width - LensWidths[i]) < 1e-6, "source width independent of zoom");
+                        if (i == FullPageWidth)
+                            Verify(lens.Sample.Left == 0 && lens.Sample.Right == 1, "no cropped edges");
+                        Verify(new Rect(0, 0, 1, 1).Contains(lens.Sample), "single page source");
+                        double x = (lens.Frame.Width - 4) / lens.Sample.Width / page.Width;
+                        double y = (lens.Frame.Height - 4) / lens.Sample.Height / page.Height;
+                        double expected = Math.Min(LensZooms[j], (size.Width - 4) / (page.Width * LensWidths[i]));
+                        Verify(Math.Abs(x - expected) < 1e-6 && Math.Abs(y - x) < 1e-6 &&
+                            Math.Abs(x - lens.ActualZoom) < 1e-6, "uniform magnification with fit limit");
                         checks++;
                     }
                 }
@@ -389,13 +394,33 @@ partial class Reader
             r.Resize();
             root.UpdateLayout();
             var right = ShownPage(r.spread.Second, r.spread, r.picture.RenderSize);
-            r.PaintLens(new Point(50, 50), new Point(right.X + 5, right.Y + 5));
+            r.PaintLens(new Point(right.X + 5, right.Y + 5));
             var image = r.Find<Border>("LensImage");
             Verify((image.Background as ImageBrush)?.ImageSource == other, "sample only the second page");
-            r.PaintLens(new Point(), new Point(5, 5));
+            r.PaintLens(new Point(5, 5));
             Verify((image.Background as ImageBrush)?.ImageSource == bitmap, "sample only the first page");
-            r.HideLens();
-            Verify(image.Background == null, "release lens image");
+            var full = LensGeometry(new Size(1920, 1080), new Rect(0, 0, 600, 900), new Point(), new Point(), FullPageWidth, 4);
+            Verify(full.Frame.Width == 904 && full.Sample.Width == 1 && full.ActualZoom == 1.5, "1.5x with outside border");
+            var tight = LensGeometry(new Size(680, 460), new Rect(0, 0, 600, 900), new Point(679, 459), new Point(599, 899), FullPageWidth, 9);
+            Verify(tight.Frame.Width == 680 && tight.Sample.Width == 1 && tight.ActualZoom < 1.13, "narrow window keeps full width");
+
+            ShiftTap(Key.LeftShift);
+            Rect Crop() => ((ImageBrush)image.Background).Viewbox;
+            Verify(Press(Key.S) && r.keyboardLens.HasValue, "start keyboard control without a mouse");
+            double top = Crop().Top;
+            Verify(Press(Key.Up) && Crop().Top < top, "arrow up");
+            Verify(Press(Key.Down) && Math.Abs(Crop().Top - top) < 1e-6, "arrow down");
+            for (int i = 0; i < 90; i++) Press(Key.W, repeat: true);
+            Verify(Crop().Top == 0 && Crop().Width == 1 && r.lensOn, "W stops at page top");
+            Verify(Press(Key.Down) && Crop().Top > 0, "reverse from top");
+            r.keyboardSecond = true;
+            for (int i = 0; i < 90; i++) Press(Key.S, repeat: true);
+            Verify(Math.Abs(Crop().Bottom - 1) < 1e-6 && ((ImageBrush)image.Background).ImageSource == other, "S stops on second page");
+            Verify(Press(Key.W) && Crop().Bottom < 1, "reverse from bottom");
+            var anchor = r.keyboardLens;
+            foreach (var key in new[] { Key.A, Key.Left, Key.D, Key.Right })
+                Verify(Press(key) && r.keyboardLens == anchor, "horizontal keys stay on page-turn path");
+            Verify(Press(Key.Escape) && !r.keyboardLens.HasValue && image.Background == null, "release keyboard lens");
             string old = Path.Combine(temp, "页间书库.yj.xml"), current = Path.Combine(temp, Shelf.FileName);
             File.WriteAllText(old, "");
             Verify(Shelf.MappingAt(temp) == old, "existing library");
