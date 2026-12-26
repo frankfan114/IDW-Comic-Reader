@@ -432,27 +432,31 @@ partial class Reader
             {
                 for (int i = 0; i < r.book.Count; i++) r.cache[i] = bitmap;
             }
-            foreach (bool pair in new[] { true, false })
-            foreach (var key in new[] { Key.S, Key.Down, Key.W, Key.Up })
+            foreach (bool pair in new[] { false, true })
+            foreach (bool lens in new[] { false, true })
+            foreach (var key in new[] { Key.D, Key.Right, Key.A, Key.Left, Key.S, Key.Down, Key.W, Key.Up })
             {
                 r.dual = pair;
+                r.lensOn = lens;
                 r.previous.Clear();
                 PrimePages();
                 r.Go(60);
-                int stride = (pair ? 2 : 1) * (key == Key.Down || key == Key.S ? 1 : -1);
+                int step = (pair ? 2 : 1) * (ArrowFor(key) == Key.Down || ArrowFor(key) == Key.Right ? 1 : -1);
+                if (lens && (ArrowFor(key) == Key.Down || ArrowFor(key) == Key.Up)) step = 0;
                 PrimePages();
-                Verify(Press(key) && r.pos == 60 + stride, "one vertical press");
+                Verify(Press(key) && r.pos == 60 + step, $"initial press {key}");
                 for (int i = 0; i < 20; i++)
                 {
                     PrimePages();
-                    Verify(Press(key, repeat: true), "consume vertical repeat");
+                    Verify(Press(key, repeat: true), $"consume repeat {key}");
                 }
-                Verify(r.pos == 60 + stride, $"vertical auto-repeat {key} (pair={pair}) started at 60, ended at {r.pos}");
+                Verify(r.pos == 60 + step, $"auto-repeat {key} (pair={pair}, lens={lens}) started at 60, ended at {r.pos}");
                 PrimePages();
-                Verify(Press(key) && r.pos == 60 + stride * 2, "fresh press after release");
+                Verify(Press(key) && r.pos == 60 + step * 2, $"fresh press after release {key}");
             }
+            r.lensOn = false;
             r.save.Stop();
-            Console.WriteLine("Verified W/S and arrow repeats on single pages and spreads");
+            Console.WriteLine("Verified WASD and arrow repeats on single pages and spreads, with and without the lens");
             string old = Path.Combine(temp, "页间书库.yj.xml"), current = Path.Combine(temp, Shelf.FileName);
             File.WriteAllText(old, "");
             Verify(Shelf.MappingAt(temp) == old, "existing library");

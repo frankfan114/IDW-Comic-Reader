@@ -152,7 +152,7 @@ partial class Reader
         Find<Border>("HelpCard").MaxWidth = lensOnly ? 740 : 800;
         Show("LensSettings", lensOnly);
         Show("LensSummary", !lensOnly);
-        Txt("HelpNote").Text = lensOnly ? "轻按 Shift 开关。用 ↑ ↓ 或 W S 移动，A D 继续翻页。" : "W / S 与 ↑ / ↓ 每按一次翻一屏，长按可滚动或移动放大镜。";
+        Txt("HelpNote").Text = lensOnly ? "轻按 Shift 开关。用 ↑ ↓ 或 W S 移动，A D 继续翻页。" : "WASD 和方向键每次只翻一屏。长按 W / S 或 ↑ / ↓ 可滚动或移动放大镜。";
         Show("HelpScroll", !lensOnly);
         if (!lensOnly)
         {
@@ -353,8 +353,13 @@ partial class Reader
         else if (k == Key.Escape && mode != 0) SetMode(0);
         else if (k == Key.Escape && full) Fullscreen();
         else if (k == Key.Tab) { if (!repeat) Panel(); }
-        else if (k == Key.Right || k == Key.Space || k == Key.PageDown) Turn(1);
-        else if (k == Key.Left || k == Key.Back || k == Key.PageUp) Turn(-1);
+        else if (k == Key.Left || k == Key.Right)
+        {
+            // A/D share this path. Consume held keys even while a new page is loading.
+            if (!repeat) Turn(k == Key.Right ? 1 : -1);
+        }
+        else if (k == Key.Space || k == Key.PageDown) Turn(1);
+        else if (k == Key.Back || k == Key.PageUp) Turn(-1);
         else if (k == Key.Home) Go(0);
         else if (k == Key.End && book != null) Go(book.Count - 1);
         else if (k == Key.Up || k == Key.Down)
