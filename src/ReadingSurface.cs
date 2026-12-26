@@ -84,7 +84,7 @@ partial class Reader
         };
         w.PreviewMouseMove += (s, e) =>
         {
-            if (helpVisible || atlasVisible || sidebar || dragging || seeking)
+            if (pendingJump.HasValue || helpVisible || atlasVisible || sidebar || dragging || seeking)
                 return;
             if (keyboardLens.HasValue)
             {
@@ -315,7 +315,7 @@ partial class Reader
     }
     void Magnify()
     {
-        if (!lensOn || !w.IsActive || helpVisible || sidebar || atlasVisible || dragging || seeking ||
+        if (!lensOn || !w.IsActive || pendingJump.HasValue || helpVisible || sidebar || atlasVisible || dragging || seeking ||
             stage.ActualWidth < 32 || stage.ActualHeight < 32 || picture.Source == null || leftPage == null ||
             (!keyboardLens.HasValue && !picture.IsMouseOver) || !picture.IsVisible || awaitingPage || picture.ActualWidth < 1 || picture.ActualHeight < 1)
         {

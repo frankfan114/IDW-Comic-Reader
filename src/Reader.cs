@@ -51,7 +51,7 @@ partial class Reader
     Book book;
     int pos, part, expanded = 0, version = 0;
     bool sidebar = false, full = false, busy = false, pending = false, seeking = false, dragging = false, panning = false;
-    Dictionary<int, int> previous = new Dictionary<int, int>(); int mode = 0, span = 1; bool dual = true; double pw, ph; double scale = 1; WindowState was;
+    Dictionary<int, int> previous = new Dictionary<int, int>(); int mode = 0, span = 1; bool dual = false; double pw, ph; double scale = 1; WindowState was;
     Point down; double startX, startY;
     Button highlighted;
     [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int val, int size);
@@ -82,7 +82,7 @@ partial class Reader
     void Save()
     {
         save.Stop();
-        if (book == null || !pending)
+        if (book == null || !pending || pendingJump.HasValue)
             return;
         try
         {
@@ -112,13 +112,13 @@ partial class Reader
         // Some input methods send a text packet instead of a letter key.
         w.PreviewTextInput += (sender, e) =>
         {
-            if (Keyboard.FocusedElement is TextBox || Keyboard.Modifiers != ModifierKeys.None)
+            if (pendingJump.HasValue || Keyboard.FocusedElement is TextBox || Keyboard.Modifiers != ModifierKeys.None)
                 return;
             string text = e.Text.ToUpperInvariant();
-            if (text.Length == 1 && "FWASD".Contains(text) && !helpVisible)
+            if (text.Length == 1 && "FWASDROPXTMCGHQE".Contains(text) && !helpVisible)
                 e.Handled = HandleKey((Key)Enum.Parse(typeof(Key), text), ModifierKeys.None, false, false);
         };
-        w.Drop += (s, e) => { var a = e.Data.GetData(DataFormats.FileDrop) as string[]; if (a != null && a.Length > 0) Open(a[0]); };
+        w.Drop += (s, e) => { if (pendingJump.HasValue) return; var a = e.Data.GetData(DataFormats.FileDrop) as string[]; if (a != null && a.Length > 0) Open(a[0]); };
         w.DragOver += (s, e) => { e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None; e.Handled = true; };
         On("Pair", TogglePair);
         On("Archive", PickZip);
@@ -263,7 +263,7 @@ partial class Reader
             row.Children.Add(new TextBlock { Text = book.Volumes[v], TextTrimming = TextTrimming.CharacterEllipsis, FontWeight = FontWeights.SemiBold });
             h.Content = row;
             stack.Children.Add(h);
-            h.Click += (s, e) => { if (list.Count == 1) Go(list[0].Start); else { expanded = expanded == vol ? -1 : vol; DirectoryUI(false); } };
+            h.Click += (s, e) => { if (list.Count == 1) VisitPage(list[0].Start); else { expanded = expanded == vol ? -1 : vol; DirectoryUI(false); } };
             if (active && list.Count == 1)
                 highlighted = h;
             if (!opened || list.Count == 1)
@@ -278,7 +278,7 @@ partial class Reader
                 line.Children.Add(count);
                 line.Children.Add(new TextBlock { Text = a.Title, TextTrimming = TextTrimming.CharacterEllipsis });
                 item.Content = line;
-                item.Click += (s, e) => Go(a.Start);
+                item.Click += (s, e) => VisitPage(a.Start);
                 stack.Children.Add(item);
                 if (current)
                     highlighted = item;
@@ -302,7 +302,7 @@ partial class Reader
             if (Guided)
                 Visit(book.Parts[v].Node);
             else
-                Go(book.Parts[v].Start);
+                VisitPage(book.Parts[v].Start);
         }
     }
     void TogglePair()
@@ -315,7 +315,7 @@ partial class Reader
         if (book != null && book.Count > 0)
             Go(pos);
     }
-    void Turn(int delta)
+    void Turn(int delta, bool fromKey = false)
     {
         if (book == null)
             return;
@@ -325,7 +325,12 @@ partial class Reader
             Bars(false);
         if (delta < 0 && previous.TryGetValue(pos, out var prior))
         {
-            Go(prior);
+            if (IsLargeJump(prior))
+            {
+                if (fromKey) Say("跨页较远，请按 Ctrl + Z 返回原页");
+                else VisitPage(prior);
+            }
+            else Go(prior);
             return;
         }
         if (follow && Current != null && (delta > 0 ? pos + span > Current.Part.End : pos == Current.Part.Start))
@@ -336,9 +341,15 @@ partial class Reader
                 Say("已到本地同系列边界");
                 return;
             }
-            if (delta > 0)
-                previous[target.Part.Start] = pos;
-            Go(delta < 0 ? target.Part.End : target.Part.Start);
+            int dest = delta < 0 ? target.Part.End : target.Part.Start;
+            if (IsLargeJump(dest))
+            {
+                if (fromKey) Say(delta < 0 ? "跨页较远，请按 Shift + A 跳到同系列上一章" : "跨页较远，请按 Shift + D 跳到同系列下一章");
+                else VisitPage(dest);
+                return;
+            }
+            if (delta > 0) previous[dest] = pos;
+            Go(dest);
             return;
         }
         if (!dual)
@@ -379,7 +390,7 @@ partial class Reader
     }
     void Go(int i)
     {
-        if (book == null)
+        if (book == null || pendingJump.HasValue)
             return;
         if (i < 0 || i >= book.Count)
         {
@@ -501,7 +512,7 @@ partial class Reader
             return;
         int i = (int)Math.Round(Math.Max(0, Math.Min(1, (e.GetPosition(track).X - 5) / Math.Max(1, track.ActualWidth - 11))) * (book.Count - 1));
         if (commit)
-            Go(i);
+            VisitPage(i);
         else
             Progress(i);
     }

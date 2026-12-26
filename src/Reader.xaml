@@ -60,7 +60,7 @@
      <Button Name="AtlasButton" Background="{DynamicResource Ice}" Foreground="{DynamicResource FocusText}" FontWeight="SemiBold" Padding="7,9" ToolTip="打开上次的故事视图">
       <StackPanel Orientation="Horizontal"><Path Data="M0 13 L5 8 L10 11 L16 2 M11 2 L16 2 16 7" Stroke="{DynamicResource FocusText}" StrokeThickness="1.6" VerticalAlignment="Center" Margin="0,0,7,0"/><TextBlock Text="故事树图"/></StackPanel>
      </Button>
-     <Button Grid.Column="2" Name="PeerButton" Background="{DynamicResource RedPanel}" Foreground="{DynamicResource Signal}" Content="同期故事" ToolTip="同期的其他系列   6"/>
+     <Button Grid.Column="2" Name="PeerButton" Background="{DynamicResource RedPanel}" Foreground="{DynamicResource Signal}" Content="同期故事" ToolTip="同期的其他系列   C"/>
     </Grid>
     <UniformGrid Name="SideMaps" Columns="2" Margin="12,7,12,0">
      <Button Name="SideTime" Content="时间树" FontSize="13" Padding="4,7"/>
@@ -73,7 +73,7 @@
      <Button Grid.Column="2" Name="SeriesNext" ToolTip="同系列下一章   Shift + →" Content="下一章 ›" FontSize="12" Background="{DynamicResource Slate}" Padding="6,7"/>
     </Grid>
     <Grid Margin="14,8,12,7">
-     <Button Name="Return" HorizontalAlignment="Left" Padding="5,4" FontSize="12" Content="↩ 返回原页" ToolTip="回到跳转前的页码   7"/>
+     <Button Name="Return" HorizontalAlignment="Left" Padding="5,4" FontSize="12" Content="↩ 返回原页" ToolTip="回到跳转前的页码   Ctrl + Z"/>
      <Button Name="Locate" HorizontalAlignment="Right" Padding="6,4" Foreground="{DynamicResource Ice}" ToolTip="定位到正在阅读的章节" FontSize="12" Content="定位当前"/>
     </Grid>
    </StackPanel>
@@ -94,15 +94,15 @@
    <DockPanel Margin="10,0,12,0" VerticalAlignment="Center">
     <Button Name="Menu" Style="{StaticResource glyph}" Content="&#xE700;" ToolTip="显示或隐藏目录   Tab" Margin="0,0,9,0"/>
     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-     <Button Name="Pair" Content="双页" Foreground="{DynamicResource Ice}" Background="{DynamicResource Selected}" FontSize="13" ToolTip="双页 / 单页切换   2"/><Button Name="Fit" Content="自动适屏" ToolTip="按当前窗口最大化显示完整画面，按 0 恢复" FontSize="13"/>
-     <Button Name="Wide" Content="适宽" ToolTip="适应窗口宽度   3" FontSize="13"/>
+     <Button Name="Pair" Content="单页" Foreground="{DynamicResource Text}" Background="Transparent" FontSize="13" ToolTip="双页 / 单页切换   P"/><Button Name="Fit" Content="自动适屏" ToolTip="按当前窗口最大化显示完整画面，按 R 恢复" FontSize="13"/>
+     <Button Name="Wide" Content="适宽" ToolTip="适应窗口宽度   X" FontSize="13"/>
      <Border Background="{DynamicResource Rule}" Width="1" Height="19" Margin="9,0"/>
      <Button Name="Minus" Style="{StaticResource glyph}" Content="&#xE738;" ToolTip="缩小   Ctrl + ↓"/>
-     <Button Name="Scale" Content="100%" Width="58" FontFamily="Segoe UI" Padding="6,6" FontSize="13" ToolTip="原始尺寸   1"/>
+     <Button Name="Scale" Content="100%" Width="58" FontFamily="Segoe UI" Padding="6,6" FontSize="13" ToolTip="原始尺寸   O"/>
      <Button Name="Plus" Style="{StaticResource glyph}" Content="&#xE710;" ToolTip="放大   Ctrl + ↑"/>
      <Border Background="{DynamicResource Rule}" Width="1" Height="19" Margin="9,0"/>
      <Button Name="LensMenu" Foreground="{DynamicResource Ice}" Background="{DynamicResource Chip}" Padding="9,6" FontSize="13" ToolTip="设置放大镜的倍率和取景宽度，轻按 Shift 开关"/>
-     <Button Name="Help" Padding="6,3" ToolTip="阅读快捷键与放大镜设置   9" AutomationProperties.Name="阅读快捷键">
+     <Button Name="Help" Padding="6,3" ToolTip="阅读快捷键与放大镜设置   H" AutomationProperties.Name="阅读快捷键">
       <Border Width="23" Height="23" CornerRadius="12" BorderThickness="1.5" BorderBrush="{DynamicResource Muted}">
        <TextBlock Text="?" FontFamily="Segoe UI" FontSize="15" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource Strong}"/>
       </Border>
@@ -110,8 +110,8 @@
      <Button Name="Full" Style="{StaticResource glyph}" Content="&#xE740;" ToolTip="切换全屏   F 或 Ctrl + Enter"/>
     </StackPanel>
     <StackPanel Name="ViewChoices" DockPanel.Dock="Left" Orientation="Horizontal" Margin="0,0,12,0">
-      <Button Name="TopTime" Padding="8,7" ToolTip="打开时间树   4" Content="时间树" Foreground="{DynamicResource Ice}" FontSize="13"/>
-      <Button Name="TopMetro" Padding="8,7" ToolTip="打开线路图   5" Content="线路图" Foreground="{DynamicResource Ice}" FontSize="13"/>
+      <Button Name="TopTime" Padding="8,7" ToolTip="打开时间树   T" Content="时间树" Foreground="{DynamicResource Ice}" FontSize="13"/>
+      <Button Name="TopMetro" Padding="8,7" ToolTip="打开线路图   M" Content="线路图" Foreground="{DynamicResource Ice}" FontSize="13"/>
     </StackPanel>
     <TextBlock Name="Chapter" VerticalAlignment="Center" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
    </DockPanel>
@@ -126,8 +126,8 @@
      <Button Name="EdgeMenu" Content="☰  目录" Margin="0,0,0,6" Background="{DynamicResource Frame}" BorderBrush="{DynamicResource Rule}" ToolTip="打开目录   Tab"/>
      <StackPanel Name="EdgeMaps">
        <TextBlock Text="故事树图" Foreground="{DynamicResource Muted}" FontSize="11" HorizontalAlignment="Center" Margin="0,6,0,8"/>
-       <Button Name="EdgeTime" ToolTip="打开时间树   4" FontSize="13" Margin="0,0,0,4" Foreground="{DynamicResource Glow}" Background="{DynamicResource Frame}" Padding="6,9"><StackPanel Orientation="Horizontal"><Path Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.7" StrokeLineJoin="Round" VerticalAlignment="Center" Margin="0,0,9,0" Data="M8,0 V4 M1,8 V4 H15 V8 M1,10 V14 M8,6 V14 M15,10 V14"/><TextBlock Text="时间树"/></StackPanel></Button>
-       <Button Name="EdgeMetro" ToolTip="打开线路图   5" FontSize="13" Foreground="{DynamicResource Glow}" Background="{DynamicResource Frame}" Padding="6,9"><StackPanel Orientation="Horizontal"><Path Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.7" StrokeLineJoin="Round" VerticalAlignment="Center" Margin="0,0,9,0" Data="M2,0 V14 M14,0 V14 M2,9 L14,4 M0,9 H4 M12,4 H16"/><TextBlock Text="线路图"/></StackPanel></Button>
+       <Button Name="EdgeTime" ToolTip="打开时间树   T" FontSize="13" Margin="0,0,0,4" Foreground="{DynamicResource Glow}" Background="{DynamicResource Frame}" Padding="6,9"><StackPanel Orientation="Horizontal"><Path Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.7" StrokeLineJoin="Round" VerticalAlignment="Center" Margin="0,0,9,0" Data="M8,0 V4 M1,8 V4 H15 V8 M1,10 V14 M8,6 V14 M15,10 V14"/><TextBlock Text="时间树"/></StackPanel></Button>
+       <Button Name="EdgeMetro" ToolTip="打开线路图   M" FontSize="13" Foreground="{DynamicResource Glow}" Background="{DynamicResource Frame}" Padding="6,9"><StackPanel Orientation="Horizontal"><Path Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.7" StrokeLineJoin="Round" VerticalAlignment="Center" Margin="0,0,9,0" Data="M2,0 V14 M14,0 V14 M2,9 L14,4 M0,9 H4 M12,4 H16"/><TextBlock Text="线路图"/></StackPanel></Button>
      </StackPanel>
    </StackPanel>
    <Border Name="Lens" Background="{DynamicResource Paper}" Visibility="Collapsed" HorizontalAlignment="Left" VerticalAlignment="Top" IsHitTestVisible="False" BorderThickness="2" CornerRadius="4" BorderBrush="{DynamicResource Ice}" Panel.ZIndex="4">
@@ -158,7 +158,7 @@
       <Button Name="ForwardIssue" Content="下一期  ›" FontSize="13" Padding="7,5" ToolTip="Ctrl + →"/>
      </StackPanel>
      <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Center">
-      <TextBox Name="Jump" Width="52" Height="26" VerticalContentAlignment="Center" HorizontalContentAlignment="Center" Foreground="{DynamicResource Glow}" Background="{DynamicResource Slate}" BorderBrush="{DynamicResource Steel}" CaretBrush="{DynamicResource Text}" FontFamily="Segoe UI" MaxLength="7" ToolTip="输入总页码后按回车跳转   8"/>
+      <TextBox Name="Jump" Width="52" Height="26" VerticalContentAlignment="Center" HorizontalContentAlignment="Center" Foreground="{DynamicResource Glow}" Background="{DynamicResource Slate}" BorderBrush="{DynamicResource Steel}" CaretBrush="{DynamicResource Text}" FontFamily="Segoe UI" MaxLength="7" ToolTip="按 G 输入页码。跨 10 页及以上时按 Ctrl + Enter 跳转"/>
       <TextBlock Name="Total" Margin="8,0,0,0" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" FontFamily="Segoe UI"/>
      </StackPanel>
      <TextBlock Name="Where" HorizontalAlignment="Right" Foreground="{DynamicResource Muted}" FontSize="13" VerticalAlignment="Center" Margin="0,0,7,0"/>
@@ -260,7 +260,7 @@
       <Path Fill="{DynamicResource AccentRed}" Data="M0,20 L6,0 H10 L4,20 Z M8,20 L14,0 H18 L12,20 Z M16,20 L22,0 H26 L20,20 Z" Margin="0,0,11,0" VerticalAlignment="Center"/>
       <TextBlock Name="HelpTitle" Text="阅读快捷键" FontWeight="Bold" FontSize="22" Foreground="{DynamicResource Strong}"/>
      </StackPanel>
-     <TextBlock Name="HelpNote" Foreground="{DynamicResource Muted}" Margin="0,5,0,0" FontSize="13" Text="点击操作即可执行，也可以使用主键盘或小键盘数字。"/>
+     <TextBlock Name="HelpNote" Foreground="{DynamicResource Muted}" Margin="0,5,0,0" FontSize="13" Text="按 H 打开或关闭操作面板。"/>
     </StackPanel>
    </DockPanel>
    <ScrollViewer Name="HelpScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False" PanningMode="VerticalOnly">
@@ -274,7 +274,7 @@
      <Button Name="LensDetails" DockPanel.Dock="Right" Content="放大镜设置  ›" Padding="16,8" Foreground="{DynamicResource Ice}" Background="{DynamicResource Chip}" VerticalAlignment="Center"/>
      <StackPanel VerticalAlignment="Center">
       <TextBlock Name="LensHeading" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource Strong}"/>
-      <TextBlock Text="Shift 开关　↑ ↓ 或 W S 移动　Ctrl + 滚轮调倍率" TextWrapping="Wrap" FontSize="13" Foreground="{DynamicResource Muted}" Margin="0,4,6,0"/>
+      <TextBlock Text="Shift 开关　W / S 移动　Q / E 调宽度　Ctrl + 滚轮调倍率" TextWrapping="Wrap" FontSize="13" Foreground="{DynamicResource Muted}" Margin="0,4,6,0"/>
      </StackPanel>
     </DockPanel>
    </Border>
@@ -305,6 +305,40 @@
     </DockPanel>
    </StackPanel>
   </Grid>
+ </Border>
+</Grid>
+<Grid Name="JumpPrompt" Visibility="Collapsed" Panel.ZIndex="40" Focusable="True" KeyboardNavigation.TabNavigation="Cycle">
+ <Border Background="#99020912"/>
+ <Border Name="JumpCard" MaxWidth="474" Margin="24" VerticalAlignment="Center" Padding="23,21"
+         Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Steel}" BorderThickness="1" CornerRadius="11">
+  <StackPanel>
+   <DockPanel>
+    <Path Fill="{DynamicResource AccentRed}" Data="M0 14L5 0H9L4 14ZM8 14L13 0H17L12 14ZM16 14L21 0H25L20 14Z" Margin="0,0,10,0" VerticalAlignment="Center"/>
+    <TextBlock Name="JumpDistance" Foreground="{DynamicResource Ice}" FontWeight="SemiBold" FontSize="14"/>
+   </DockPanel>
+   <TextBlock Text="要返回刚才那一页吗？" FontSize="22" FontWeight="Bold" Margin="0,9,0,16" Foreground="{DynamicResource Strong}"/>
+   <Border Background="{DynamicResource PanelDeep}" BorderBrush="{DynamicResource Rule}" BorderThickness="1" CornerRadius="7" Padding="15,13">
+    <Grid>
+     <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="42"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+     <StackPanel>
+      <TextBlock Text="原来" FontSize="12" Foreground="{DynamicResource Muted}"/>
+      <TextBlock Name="JumpFrom" FontSize="20" FontWeight="SemiBold" Margin="0,3"/>
+      <TextBlock Name="JumpOriginTitle" FontSize="12" Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis"/>
+     </StackPanel>
+     <Path Grid.Column="1" Data="M0 6H18 M12 0L18 6 12 12" StrokeThickness="1.6" Stroke="{DynamicResource Ice}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+     <StackPanel Grid.Column="2" Margin="9,0,0,0">
+      <TextBlock Text="当前" FontSize="12" Foreground="{DynamicResource Muted}"/>
+      <TextBlock Name="JumpTo" Foreground="{DynamicResource Ice}" FontSize="20" FontWeight="SemiBold" Margin="0,3"/>
+      <TextBlock Name="JumpDestTitle" FontSize="12" Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis"/>
+     </StackPanel>
+    </Grid>
+   </Border>
+   <Grid Margin="0,19,0,0">
+    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="12"/><ColumnDefinition Width="1.2*"/></Grid.ColumnDefinitions>
+    <Button Name="KeepJump" Padding="10,11" Background="{DynamicResource Slate}" Content="留在这里    Esc"/>
+    <Button Name="UndoJump" Grid.Column="2" Padding="10,11" FontWeight="SemiBold" Foreground="{DynamicResource FocusText}" Background="{DynamicResource Ice}" Content="返回原页    Ctrl + Z"/>
+   </Grid>
+  </StackPanel>
  </Border>
 </Grid>
 </Grid></Window>

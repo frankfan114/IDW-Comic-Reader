@@ -10,7 +10,7 @@ partial class Reader
     // Width selects the source region before magnification. A full-width crop always includes both edges.
     static readonly double[] LensWidths = { .10, .20, .25, .35, .40, .50, .60, .75, .85, 1 };
     static readonly double[] LensZooms = { .5, .75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4 };
-    static readonly int[] QuickWidths = { 2, 5, 7, 9 };
+    static readonly int[] LegacyWidths = { 2, 5, 7, 9 };
     const int FullPageWidth = 9, DefaultZoom = 6;
     int lensSize = FullPageWidth, lensZoom = DefaultZoom;
     bool lensOn;
@@ -23,7 +23,7 @@ partial class Reader
     {
         // Migrate older frame presets. Anything wider than one page now selects the entire page.
         int old = Array.IndexOf(new[] { "小", "中", "大", "特大" }, saved);
-        if (old >= 0) return QuickWidths[old];
+        if (old >= 0) return LegacyWidths[old];
         for (int i = 0; i < LensWidths.Length; ++i)
             if (saved == WidthText(i)) return i;
         return FullPageWidth;
@@ -184,32 +184,37 @@ partial class Reader
                 button.Click += (s, e) => { CloseHelp(); action(); };
                 column.Children.Add(button);
             }
-            void Digit(StackPanel column, string label, int number, bool enabled = true)
-                => RowAction(column, label, number.ToString(), () => DigitAction(number), enabled);
+            void Shortcut(StackPanel column, string label, Key key, bool enabled = true)
+                => RowAction(column, label, key.ToString(), () => LetterAction(key), enabled);
 
             Group(left, "画面", Ice);
             RowAction(left, full ? "退出全屏" : "进入全屏", "F  /  Ctrl + Enter", Fullscreen);
-            Digit(left, "完整适屏", 0);
-            Digit(left, "原始尺寸", 1);
-            Digit(left, dual ? "切到单页" : "切到双页", 2);
-            Digit(left, "适应窗口宽度", 3);
+            Shortcut(left, "完整适屏", Key.R);
+            Shortcut(left, "原始尺寸", Key.O);
+            Shortcut(left, dual ? "切到单页" : "切到双页", Key.P);
+            Shortcut(left, "适应窗口宽度", Key.X);
             Group(left, "翻页", Ice);
             RowAction(left, "上一页", "A  /  ←", () => { LeaveAtlas(); Turn(-1); }, reading);
             RowAction(left, "下一页", "D  /  →  /  空格", () => { LeaveAtlas(); Turn(1); }, reading);
             RowAction(left, "上一期", "Ctrl + ←", () => { LeaveAtlas(); ChangeIssue(-1); }, reading);
             RowAction(left, "下一期", "Ctrl + →", () => { LeaveAtlas(); ChangeIssue(1); }, reading);
 
+            var hint = Label("Ctrl + Home / End 跳到首末页", Muted, 13);
+            hint.Margin = new Thickness(5, 8, 0, 0);
+            left.Children.Add(hint);
+
             Group(right, "故事导航", Signal);
-            Digit(right, "时间树", 4, Guided);
-            Digit(right, "线路图", 5, Guided);
-            Digit(right, "同期故事", 6, Current != null);
-            Digit(right, "返回原页", 7, Guided && trail.Count != 0);
+            Shortcut(right, "时间树", Key.T, Guided);
+            Shortcut(right, "线路图", Key.M, Guided);
+            Shortcut(right, "同期故事", Key.C, Current != null);
+            RowAction(right, "返回原页", "Ctrl + Z", ReturnPage, trail.Count != 0);
             RowAction(right, "同系列上一章", "Shift + ←", () => SeriesJump(-1), Current != null);
             RowAction(right, "同系列下一章", "Shift + →", () => SeriesJump(1), Current != null);
             Group(right, "书库和目录", Signal);
-            RowAction(right, "打开本地文件", "Ctrl + 8", PickZip);
+            RowAction(right, "打开默认指南", "Ctrl + L", OpenGuide);
+            RowAction(right, "打开本地文件", "Ctrl + O", PickZip);
             RowAction(right, "显示或隐藏目录", "Tab", () => { LeaveAtlas(); Panel(); });
-            Digit(right, "跳到指定页码", 8, reading);
+            Shortcut(right, "跳到指定页码", Key.G, reading);
             Find<ScrollViewer>("HelpScroll").ScrollToTop();
         }
         Show("HelpOverlay", true);
@@ -222,35 +227,27 @@ partial class Reader
             CloseAtlas();
     }
 
-    void DigitAction(int n)
+    void LetterAction(Key key)
     {
-        if (n <= 3 || n == 8)
+        if (key == Key.R || key == Key.O || key == Key.P || key == Key.X || key == Key.G)
             LeaveAtlas();
-        switch (n)
+        switch (key)
         {
-            case 0: SetMode(0); break;
-            case 1: SetMode(2); break;
-            case 2: TogglePair(); break;
-            case 3: SetMode(1); break;
-            case 4: ChooseDiagram(Diagram.Vertical); break;
-            case 5: ChooseDiagram(Diagram.Transit); break;
-            case 6: if (Current != null) ShowAtlas(Current.Moment.Era.Index, true); break;
-            case 7: if (Guided) ReturnPage(); break;
-            case 8:
+            case Key.R: SetMode(0); break;
+            case Key.O: SetMode(2); break;
+            case Key.P: TogglePair(); break;
+            case Key.X: SetMode(1); break;
+            case Key.T: ChooseDiagram(Diagram.Vertical); break;
+            case Key.M: ChooseDiagram(Diagram.Transit); break;
+            case Key.C: if (Current != null) ShowAtlas(Current.Moment.Era.Index, true); break;
+            case Key.G:
                 SetSidebar(false);
                 Bars(true);
                 jump.Focus();
                 jump.SelectAll();
                 break;
-            case 9: ShowHelp(false); break;
+            case Key.H: ShowHelp(false); break;
         }
-    }
-
-    static int DigitOf(Key k)
-    {
-        if (k >= Key.D0 && k <= Key.D9) return k - Key.D0;
-        if (k >= Key.NumPad0 && k <= Key.NumPad9) return k - Key.NumPad0;
-        return -1;
     }
 
     static Key ArrowFor(Key key) => key switch
@@ -270,19 +267,20 @@ partial class Reader
 
     bool HandleKey(Key k, ModifierKeys mods, bool repeat, bool typing)
     {
+        bool plain = mods == ModifierKeys.None, ctrl = mods == ModifierKeys.Control;
+        if (pendingJump.HasValue)
+        {
+            if (!repeat && ctrl && k == Key.Z) ResolveJump(true);
+            else if (!repeat && plain && k == Key.Escape) ResolveJump(false);
+            return !mods.HasFlag(ModifierKeys.Alt);
+        }
         if (ShiftDown(k, mods, repeat, typing)) return false;
         if (!typing) k = ArrowFor(k);
-        bool plain = mods == ModifierKeys.None, ctrl = mods == ModifierKeys.Control;
-        int digit = DigitOf(k);
         if (helpVisible)
         {
-            if (k == Key.Escape || plain && digit == 9)
+            if (k == Key.Escape || plain && k == Key.H)
             {
                 if (!repeat) CloseHelp();
-            }
-            else if (ctrl && digit >= 1 && digit <= 4)
-            {
-                if (!repeat) SetLensSize(QuickWidths[digit - 1]);
             }
             else if (k == Key.PageUp || k == Key.PageDown)
             {
@@ -298,16 +296,14 @@ partial class Reader
         {
             if (atlasVisible && k == Key.Escape) { CloseAtlas(); return true; }
             if (!jump.IsKeyboardFocusWithin || (k != Key.Enter && k != Key.Escape)) return false;
-            if (k == Key.Enter)
+            if (repeat) return true;
+            if (k == Key.Enter && !SubmitPage(ctrl)) return true;
+            if (!pendingJump.HasValue)
             {
-                if (int.TryParse(jump.Text, out int page) && book != null && page >= 1 && page <= book.Count)
-                    Go(page - 1);
-                else
-                    Say("请输入有效的总页码");
+                view.Focusable = true;
+                view.Focus();
+                ResumeLens();
             }
-            view.Focusable = true;
-            view.Focus();
-            ResumeLens();
             return true;
         }
         if (plain && k == Key.F || ctrl && k == Key.Enter)
@@ -315,18 +311,15 @@ partial class Reader
             if (!repeat) Fullscreen();
             return true;
         }
-        if (plain && digit >= 0)
+        if (plain && (k == Key.R || k == Key.O || k == Key.P || k == Key.X ||
+            k == Key.T || k == Key.M || k == Key.C || k == Key.G || k == Key.H))
         {
-            if (!repeat) DigitAction(digit);
+            if (!repeat) LetterAction(k);
             return true;
         }
-        if (ctrl && digit >= 1 && digit <= 4)
-        {
-            if (!repeat) SetLensSize(QuickWidths[digit - 1]);
-            return true;
-        }
-        if (ctrl && digit == 0) { if (!repeat) OpenGuide(); return true; }
-        if (ctrl && digit == 8) { if (!repeat) PickZip(); return true; }
+        if (ctrl && k == Key.L) { if (!repeat) OpenGuide(); return true; }
+        if (ctrl && k == Key.O) { if (!repeat) PickZip(); return true; }
+        if (ctrl && k == Key.Z) { if (!repeat) ReturnPage(); return true; }
         if (atlasVisible)
         {
             if (k == Key.Escape) CloseAtlas();
@@ -336,13 +329,25 @@ partial class Reader
             else return false;
             return true;
         }
-        if (mods == ModifierKeys.Shift && (k == Key.Left || k == Key.Right))
+        // Consume bare Home/End before the focused ScrollViewer can handle them.
+        // Keep text entry and the atlas on their native navigation paths above.
+        if ((plain || ctrl) && (k == Key.Home || k == Key.End))
         {
-            if (Guided) SeriesJump(k == Key.Left ? -1 : 1);
+            if (ctrl && !repeat && book != null && book.Count > 0)
+                VisitPage(k == Key.Home ? 0 : book.Count - 1);
             return true;
         }
-        if (ctrl && (k == Key.Left || k == Key.Right)) ChangeIssue(k == Key.Left ? -1 : 1);
-        else if (ctrl && (k == Key.Up || k == Key.Down))
+        if ((ctrl || mods == ModifierKeys.Shift) && (k == Key.Left || k == Key.Right))
+        {
+            if (!repeat)
+            {
+                int direction = k == Key.Left ? -1 : 1;
+                if (ctrl) ChangeIssue(direction);
+                else if (Guided) SeriesJump(direction);
+            }
+            return true;
+        }
+        if (ctrl && (k == Key.Up || k == Key.Down))
         {
             if (lensOn) SetLensZoom(lensZoom + (k == Key.Up ? 1 : -1));
             else Zoom(k == Key.Up ? 1.2 : 1 / 1.2);
@@ -353,15 +358,14 @@ partial class Reader
         else if (k == Key.Escape && mode != 0) SetMode(0);
         else if (k == Key.Escape && full) Fullscreen();
         else if (k == Key.Tab) { if (!repeat) Panel(); }
-        else if (k == Key.Left || k == Key.Right)
+        else if (k == Key.Q || k == Key.E)
         {
-            // A/D share this path. Consume held keys even while a new page is loading.
-            if (!repeat) Turn(k == Key.Right ? 1 : -1);
+            if (!repeat) SetLensSize(Math.Max(0, Math.Min(LensWidths.Length - 1, lensSize + (k == Key.E ? 1 : -1))));
         }
-        else if (k == Key.Space || k == Key.PageDown) Turn(1);
-        else if (k == Key.Back || k == Key.PageUp) Turn(-1);
-        else if (k == Key.Home) Go(0);
-        else if (k == Key.End && book != null) Go(book.Count - 1);
+        else if (k == Key.Left || k == Key.Right || k == Key.Space || k == Key.PageDown || k == Key.Back || k == Key.PageUp)
+        {
+            if (!repeat) Turn(k == Key.Left || k == Key.Back || k == Key.PageUp ? -1 : 1, true);
+        }
         else if (k == Key.Up || k == Key.Down)
         {
             var d = k == Key.Down ? 1 : -1;
@@ -371,7 +375,7 @@ partial class Reader
                 view.ScrollToVerticalOffset(view.VerticalOffset + d * 100);
             // Auto-repeat is useful for continuous movement, never for advancing a spread.
             else if (!repeat)
-                Turn(d);
+                Turn(d, true);
         }
         else return false;
         return true;

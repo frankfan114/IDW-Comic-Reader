@@ -302,11 +302,18 @@ partial class Reader
             Verify(Press(Key.F, repeat: true) && r.full, "ignore repeat");
             Verify(Press(Key.F) && !r.full, "leave fullscreen");
             Verify(Press(Key.Enter, ModifierKeys.Control) && r.full && Press(Key.Escape) && !r.full, "fullscreen alternative");
-            Verify(Press(Key.D4) && r.atlasVisible && r.diagram == Diagram.Vertical, "time tree");
-            Verify(Press(Key.NumPad5) && r.diagram == Diagram.Transit, "route map");
+            Verify(!r.dual && (string)r.Btn("Pair").Content == "单页", "single page at startup");
+            Verify(Press(Key.P) && r.dual && Press(Key.P, repeat: true) && r.dual && Press(Key.P) && !r.dual, "page mode");
+            foreach (int i in Enumerable.Range(0, 10))
+            foreach (var row in new[] { Key.D0, Key.NumPad0 })
+            foreach (var modifier in new[] { ModifierKeys.None, ModifierKeys.Control })
+                Verify(!Press((Key)((int)row + i), modifier), "no numeric shortcuts");
+            Verify(Press(Key.O) && r.mode == 2 && Press(Key.X) && r.mode == 1 && Press(Key.R) && r.mode == 0, "letter view shortcuts");
+            Verify(Press(Key.T) && r.atlasVisible && r.diagram == Diagram.Vertical, "time tree");
+            Verify(Press(Key.M) && r.diagram == Diagram.Transit, "route map");
             Verify(Press(Key.F, ModifierKeys.Control) && !r.full, "search avoids fullscreen");
             Verify(Press(Key.Escape) && !r.atlasVisible, "leave atlas");
-            Verify(Press(Key.D9) && r.helpVisible, "help");
+            Verify(Press(Key.H) && r.helpVisible, "help");
             foreach (var size in new[] { new Size(680, 460), new Size(1200, 820), new Size(940, 1260) })
             {
                 root.Measure(size);
@@ -344,8 +351,7 @@ partial class Reader
             r.ShiftUp(Key.LeftShift, true);
             Verify(!r.lensOn, "Shift when typing");
             Verify(ReadLensWidth("150%") == FullPageWidth && ReadLensWidth("100%") == FullPageWidth, "full width migration");
-            Verify(Press(Key.NumPad1, ModifierKeys.Control) && LensWidths[r.lensSize] == .25, "quarter width shortcut");
-            Verify(Press(Key.NumPad4, ModifierKeys.Control) && LensWidths[r.lensSize] == 1, "full width shortcut");
+            Verify(Press(Key.Q) && LensWidths[r.lensSize] == .85 && Press(Key.E) && LensWidths[r.lensSize] == 1, "width letter shortcuts");
             void Click(Button b) => b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Click(r.Btn("LensMenu"));
             var widths = r.Find<System.Windows.Controls.Primitives.UniformGrid>("LensChoices");
@@ -422,7 +428,7 @@ partial class Reader
                 Verify(Press(key) && r.keyboardLens == anchor, "horizontal keys stay on page-turn path");
             Verify(Press(Key.Escape) && !r.keyboardLens.HasValue && image.Background == null, "release keyboard lens");
             // A cached book lets us exercise real synchronous turns, including OS auto-repeat.
-            r.book = new Book();
+            r.book = new Book { Location = temp };
             r.track = r.Find<Grid>("Track");
             for (int i = 0; i < 120; i++) r.book.Pages.Add(new PageRef { PathName = i + ".png" });
             r.book.Parts.Add(new Section { Title = "Fixture", Start = 0, End = 119 });
@@ -432,6 +438,57 @@ partial class Reader
             {
                 for (int i = 0; i < r.book.Count; i++) r.cache[i] = bitmap;
             }
+            // Home/End can also arrive from the numeric keypad with Num Lock off.
+            foreach (var key in new[] { Key.End, Key.Home })
+            foreach (bool pair in new[] { true, false })
+            foreach (bool lens in new[] { false, true })
+            {
+                r.dual = pair;
+                r.lensOn = lens;
+                r.trail.Clear();
+                PrimePages();
+                r.Go(60);
+                PrimePages();
+                Verify(Press(key) && r.pos == 60, $"accidental {key}: started at page 61, ended at {r.pos + 1}");
+                Verify(Press(key, repeat: true) && r.pos == 60 && r.trail.Count == 0, "held Home/End");
+                Verify(!Press(key, typing: true) && !Press(key, ModifierKeys.Control, typing: true), "text editing");
+                Verify(Press(key, ModifierKeys.Control, repeat: true) && r.pos == 60, "Ctrl pressed after held key");
+                int end = key == Key.End ? r.book.Count - 1 : 0;
+                Verify(Press(key, ModifierKeys.Control) && r.pos == end && r.trail.Count == 1, "deliberate boundary jump");
+                Verify(Press(key, ModifierKeys.Control, repeat: true) && r.pos == end && r.trail.Count == 1, "no duplicate history");
+                Verify(Press(key, ModifierKeys.Control) && r.trail.Count == 1, "already at boundary");
+                PrimePages();
+                Verify(r.pendingJump.HasValue && r.Find<Grid>("JumpPrompt").Visibility == Visibility.Visible, "prompt on large jump");
+                Verify(Press(Key.D7) && Press(Key.A) && r.pos == end && r.pendingJump.HasValue, "no single key jump while prompting");
+                Verify(Press(Key.Z, ModifierKeys.Control) && r.pos == 60 && r.trail.Count == 0 && !r.pendingJump.HasValue, "return to exact page");
+            }
+            r.lensOn = false;
+            PrimePages();
+            r.VisitPage(69);
+            Verify(!r.pendingJump.HasValue && r.pos == 69, "nine pages do not prompt");
+            r.jump.Text = "80";
+            Verify(!r.SubmitPage(false) && r.pos == 69, "large input needs Ctrl+Enter");
+            PrimePages();
+            Verify(r.SubmitPage(true) && r.pos == 79 && r.pendingJump?.Origin == 69, "ten pages trigger prompt");
+            Verify(r.Txt("JumpFrom").Text == "第 70 页" && r.Txt("JumpTo").Text == "第 80 页", "one-based prompt labels");
+            Verify(r.ReadPosition() == 69, "keep original bookmark while deciding");
+            Click(r.Btn("KeepJump"));
+            Verify(!r.pendingJump.HasValue && r.ReadPosition() == 79, "keep destination");
+            PrimePages();
+            Verify(!Press(Key.D7) && Press(Key.Z, ModifierKeys.Control) && r.pos == 69 && r.pendingJump.HasValue, "long return prompts");
+            PrimePages();
+            Click(r.Btn("UndoJump"));
+            Verify(!r.pendingJump.HasValue && r.pos == 79 && r.trail.Peek() == 69, "undo return without a loop");
+            PrimePages();
+            r.VisitPage(9);
+            Verify(Press(Key.Escape) && !r.pendingJump.HasValue && r.pos == 9, "escape stays at new page");
+            Verify(!Press(Key.Z, ModifierKeys.Control, typing: true), "Ctrl+Z stays in edit box");
+            r.trail.Clear();
+            PrimePages();
+            r.Go(60);
+            for (int i = 0; i < 15; i++) { PrimePages(); Press(Key.D); }
+            Verify(r.pos == 75 && !r.pendingJump.HasValue, "consecutive turns never prompt");
+            Console.WriteLine("Verified letter shortcuts, guarded jumps, return history and 9/10-page threshold");
             foreach (bool pair in new[] { false, true })
             foreach (bool lens in new[] { false, true })
             foreach (var key in new[] { Key.D, Key.Right, Key.A, Key.Left, Key.S, Key.Down, Key.W, Key.Up })
@@ -533,6 +590,9 @@ partial class Reader
         {
             r.save.Stop();
             r.chromeTimer.Stop();
+            if (r.book?.Location == temp) File.Delete(r.PositionFile());
+            File.Delete(Path.Combine(temp, "mode.txt"));
+            File.Delete(Path.Combine(temp, "recent.txt"));
             File.Delete(Path.Combine(temp, "diagram.txt"));
             File.Delete(Path.Combine(temp, "lens.txt"));
             File.Delete(Path.Combine(temp, "lens-zoom.txt"));

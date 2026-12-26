@@ -10,6 +10,9 @@ partial class Reader
     string mapPath, lastFolder;
     bool follow, awaitingPage;
     Stack<int> trail = new Stack<int>();
+    const int LargeJump = 10;
+    (int Origin, bool WasReturn)? pendingJump;
+    bool IsLargeJump(int target) => Math.Abs(target - pos) >= LargeJump;
     Issue Current => book != null && part >= 0 && part < book.Parts.Count ? book.Parts[part].Node : null;
     bool atlasVisible => Find<Grid>("Atlas").Visibility == System.Windows.Visibility.Visible;
     const string DirectoryMode = "directory";
@@ -23,6 +26,8 @@ partial class Reader
         On("SeriesPrev", () => SeriesJump(-1));
         On("SeriesNext", () => SeriesJump(1));
         On("Return", ReturnPage);
+        On("UndoJump", () => ResolveJump(true));
+        On("KeepJump", () => ResolveJump(false));
         On("Follow", () => { follow = !follow; previous.Clear(); UpdateRoute(); SaveOption("follow.txt", follow ? "series" : "order"); });
         On("GuideMode", () => { if (Guided) ShowAtlas(Current?.Moment.Era.Index ?? 0, false); else OpenGuide(); });
         On("BrowseMode", () =>
@@ -187,13 +192,8 @@ partial class Reader
     }
     void ReturnPage()
     {
-        if (trail.Count > 0)
-        {
-            int dest = trail.Pop();
-            previous.Clear();
-            CloseAtlas();
-            Go(dest);
-        }
+        if (pendingJump.HasValue || trail.Count == 0) return;
+        VisitPage(trail.Pop(), true);
     }
     void Visit(Issue issue)
     {
@@ -202,14 +202,84 @@ partial class Reader
             Say("本地未找到这期文件");
             return;
         }
-        if (pos >= 0 && pos != issue.Part.Start)
-            trail.Push(pos);
-        CloseAtlas();
-        previous.Clear();
-        Go(issue.Part.Start);
+        VisitPage(issue.Part.Start);
     }
+
+    // Deliberate jumps share one history. Startup, normal page turns and an explicit undo
+    // go straight to Go(), so they cannot trigger a confirmation loop.
+    void VisitPage(int target, bool returning = false)
+    {
+        if (pendingJump.HasValue || book == null || target < 0 || target >= book.Count) return;
+        CloseAtlas();
+        int origin = pos;
+        if (origin == target)
+        {
+            if (sidebar) SetSidebar(false);
+            UpdateRoute();
+            return;
+        }
+        bool large = IsLargeJump(target);
+        if (large) Save();
+        if (!returning) trail.Push(origin);
+        previous.Clear();
+        Go(target);
+        if (!large) return;
+
+        pendingJump = (origin, returning);
+        pendingShift = Key.None;
+        HideLens();
+        Show("Tip", false);
+        Txt("JumpDistance").Text = $"已{(target > origin ? "向后" : "向前")}跳转 {Math.Abs(target - origin)} 页";
+        Txt("JumpFrom").Text = $"第 {origin + 1} 页";
+        Txt("JumpTo").Text = $"第 {target + 1} 页";
+        Txt("JumpOriginTitle").Text = book.Parts.First(p => p.Start <= origin && p.End >= origin).Title;
+        Txt("JumpDestTitle").Text = book.Parts[part].Title;
+        Show("JumpPrompt", true);
+        Find<Grid>("JumpPrompt").Focus();
+    }
+
+    void ResolveJump(bool undo)
+    {
+        if (!pendingJump.HasValue) return;
+        var action = pendingJump.Value;
+        pendingJump = null;
+        Show("JumpPrompt", false);
+        if (undo)
+        {
+            if (action.WasReturn) trail.Push(pos);
+            else if (trail.Count > 0 && trail.Peek() == action.Origin) trail.Pop();
+            previous.Clear();
+            Go(action.Origin);
+        }
+        else
+        {
+            view.Focus();
+            Save();
+            ResumeLens();
+        }
+    }
+
+    bool SubmitPage(bool control)
+    {
+        if (!int.TryParse(jump.Text, out int page) || book == null || page < 1 || page > book.Count)
+        {
+            Say("请输入有效的总页码");
+            return false;
+        }
+        if (IsLargeJump(page - 1) && !control)
+        {
+            Say($"将跨越 {Math.Abs(page - 1 - pos)} 页，请按 Ctrl + Enter 跳转");
+            return false;
+        }
+        VisitPage(page - 1);
+        return true;
+    }
+
     void UpdateRoute()
     {
+        Show("Return", Guided || trail.Count > 0);
+        Btn("Return").IsEnabled = trail.Count > 0;
+        Btn("Return").ToolTip = trail.Count == 0 ? "跳转后按 Ctrl + Z 返回原页" : $"返回第 {trail.Peek() + 1} 页   Ctrl + Z";
         var node = Current;
         if (node == null)
             return;
@@ -217,8 +287,6 @@ partial class Reader
         var near = graph.Peers(node).Where(x => x.Ready).ToList();
         Btn("PeerButton").Content = "同期故事  " + near.Count;
         Btn("PeerButton").ToolTip = near.Count == 0 ? "本时段暂无其他可读系列" : string.Join("\n", near.Select(x => x.Caption).Take(12));
-        Btn("Return").IsEnabled = trail.Count > 0;
-        Btn("Return").ToolTip = trail.Count == 0 ? "从年表跳转后可返回" : ("返回 " + book.Parts.First(x => x.Start <= trail.Peek() && x.End >= trail.Peek()).Title);
         Btn("Follow").Content = follow ? "连读 · 仅同系列   ⇄" : "连读 · 指南顺序   ⇄";
         Btn("Follow").Foreground = follow ? Signal : Ice;
         Btn("SeriesShow").ToolTip = "查看「" + node.Series + "」所有章节";
