@@ -449,7 +449,13 @@ partial class Reader
             r.book = new Book { Location = temp };
             r.track = r.Find<Grid>("Track");
             for (int i = 0; i < 120; i++) r.book.Pages.Add(new PageRef { PathName = i + ".png" });
-            r.book.Parts.Add(new Section { Title = "Fixture", Start = 0, End = 119 });
+            // A long chapter and two very short ones distinguish chapter distance from page count.
+            int start = 0;
+            foreach (int end in new[] { 24, 25, 69, 70, 119 })
+            {
+                r.book.Parts.Add(new Section { Title = $"Chapter {r.book.Parts.Count + 1}", Start = start, End = end });
+                start = end + 1;
+            }
             r.part = 0;
             r.mode = 0;
             void PrimePages()
@@ -482,31 +488,55 @@ partial class Reader
             }
             r.lensOn = false;
             PrimePages();
-            r.VisitPage(69);
-            Verify(!r.pendingJump.HasValue && r.pos == 69, "nine pages do not prompt");
-            r.jump.Text = "80";
-            Verify(!r.SubmitPage(false) && r.pos == 69, "large input needs Ctrl+Enter");
+            r.jump.Text = "27";
+            Verify(r.SubmitPage(false) && r.pos == 26 && !r.pendingJump.HasValue, "34 pages inside one chapter");
             PrimePages();
-            Verify(r.SubmitPage(true) && r.pos == 79 && r.pendingJump?.Origin == 69, "ten pages trigger prompt");
-            Verify(r.Txt("JumpFrom").Text == "第 70 页" && r.Txt("JumpTo").Text == "第 80 页", "one-based prompt labels");
+            r.jump.Text = "71";
+            Verify(r.SubmitPage(false) && r.pos == 70 && !r.pendingJump.HasValue, "44 pages to adjacent chapter");
+            PrimePages();
+            r.VisitPage(69);
+            Verify(!r.pendingJump.HasValue && r.pos == 69, "adjacent chapter backwards");
+            r.jump.Text = "72";
+            Verify(!r.SubmitPage(false) && r.pos == 69, "two chapters require Ctrl+Enter");
+            PrimePages();
+            Verify(r.SubmitPage(true) && r.pos == 71 && r.pendingJump?.Origin == 69, "two chapters in just two pages");
+            Verify(r.Txt("JumpDistance").Text.Contains("2 章") && r.Txt("JumpFrom").Text == "第 70 页" &&
+                r.Txt("JumpTo").Text == "第 72 页", "chapter gap and one-based page labels");
             Verify(r.ReadPosition() == 69, "keep original bookmark while deciding");
             Click(r.Btn("KeepJump"));
-            Verify(!r.pendingJump.HasValue && r.ReadPosition() == 79, "keep destination");
+            Verify(!r.pendingJump.HasValue && r.ReadPosition() == 71, "keep destination");
             PrimePages();
-            Verify(!Press(Key.D7) && Press(Key.Z, ModifierKeys.Control) && r.pos == 69 && r.pendingJump.HasValue, "long return prompts");
+            Verify(!Press(Key.D7) && Press(Key.Z, ModifierKeys.Control) && r.pos == 69 && r.pendingJump.HasValue, "return across two chapters prompts");
             PrimePages();
             Click(r.Btn("UndoJump"));
-            Verify(!r.pendingJump.HasValue && r.pos == 79 && r.trail.Peek() == 69, "undo return without a loop");
+            Verify(!r.pendingJump.HasValue && r.pos == 71 && r.trail.Peek() == 69, "undo return without a loop");
             PrimePages();
             r.VisitPage(9);
             Verify(Press(Key.Escape) && !r.pendingJump.HasValue && r.pos == 9, "escape stays at new page");
             Verify(!Press(Key.Z, ModifierKeys.Control, typing: true), "Ctrl+Z stays in edit box");
+
+            // Use real guide IDs with an interleaved issue, but no personal library files.
+            r.book.Timeline = Guide.Load();
+            string[] ids = { "mtmte-37", "mtmte-38", "rid-33", "mtmte-39", "mtmte-40" };
+            for (int i = 0; i < ids.Length; i++)
+            {
+                var issue = r.book.Timeline.ById[ids[i]];
+                issue.Part = r.book.Parts[i];
+                issue.Part.Node = issue;
+            }
+            r.part = 1;
+            Verify(r.ChapterDistance(70) == 1 && !r.IsLargeJump(70), "same-series neighbors ignore interleaved issues");
+            Verify(r.ChapterDistance(71) == 2 && r.IsLargeJump(71), "two issues in same series");
+            r.part = 0;
+            Verify(r.ChapterDistance(60) == 2, "different series use library order");
+            foreach (var section in r.book.Parts) section.Node = null;
+            r.book.Timeline = null;
             r.trail.Clear();
             PrimePages();
             r.Go(60);
             for (int i = 0; i < 15; i++) { PrimePages(); Press(Key.D); }
             Verify(r.pos == 75 && !r.pendingJump.HasValue, "consecutive turns never prompt");
-            Console.WriteLine("Verified letter shortcuts, guarded jumps, return history and 9/10-page threshold");
+            Console.WriteLine("Verified letter shortcuts, guarded jumps, return history and two-chapter threshold");
             foreach (bool pair in new[] { false, true })
             foreach (bool lens in new[] { false, true })
             foreach (var key in new[] { Key.D, Key.Right, Key.A, Key.Left, Key.S, Key.Down, Key.W, Key.Up })

@@ -335,7 +335,7 @@ partial class Reader
         {
             if (IsLargeJump(prior))
             {
-                if (fromKey) Say("跨页较远，请按 Ctrl + Z 返回原页");
+                if (fromKey) Say("相隔两章或更多，请按 Ctrl + Z 返回原页");
                 else VisitPage(prior);
             }
             else Go(prior);
@@ -352,7 +352,7 @@ partial class Reader
             int dest = delta < 0 ? target.Part.End : target.Part.Start;
             if (IsLargeJump(dest))
             {
-                if (fromKey) Say(delta < 0 ? "跨页较远，请按 Shift + A 跳到同系列上一章" : "跨页较远，请按 Shift + D 跳到同系列下一章");
+                if (fromKey) Say(delta < 0 ? "相隔两章或更多，请按 Shift + A 跳到同系列上一章" : "相隔两章或更多，请按 Shift + D 跳到同系列下一章");
                 else VisitPage(dest);
                 return;
             }

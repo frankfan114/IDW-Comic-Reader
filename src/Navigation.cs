@@ -10,9 +10,28 @@ partial class Reader
     string mapPath, lastFolder;
     bool follow, awaitingPage;
     Stack<int> trail = new Stack<int>();
-    const int LargeJump = 10;
+    const int JumpPromptChapters = 2;
     (int Origin, bool WasReturn)? pendingJump;
-    bool IsLargeJump(int target) => Math.Abs(target - pos) >= LargeJump;
+
+    int ChapterDistance(int target)
+    {
+        if (book == null || part < 0 || part >= book.Parts.Count) return 0;
+        int destination = book.Parts.FindIndex(p => p.Start <= target && target <= p.End);
+        if (destination < 0) return 0;
+        int distance = Math.Abs(destination - part);
+        // Another series may appear between two consecutive issues in the guide.
+        var first = Current;
+        var last = book.Parts[destination].Node;
+        if (distance > 1 && Guided && first != null && last != null && first.Series == last.Series)
+        {
+            var series = book.Timeline.SameSeries(first).Where(i => i.Ready).ToList();
+            int a = series.IndexOf(first), b = series.IndexOf(last);
+            if (a >= 0 && b >= 0) return Math.Abs(b - a);
+        }
+        return distance;
+    }
+
+    bool IsLargeJump(int target) => ChapterDistance(target) >= JumpPromptChapters;
     Issue Current => book != null && part >= 0 && part < book.Parts.Count ? book.Parts[part].Node : null;
     bool atlasVisible => Find<Grid>("Atlas").Visibility == System.Windows.Visibility.Visible;
     const string DirectoryMode = "directory";
@@ -218,7 +237,8 @@ partial class Reader
             UpdateRoute();
             return;
         }
-        bool large = IsLargeJump(target);
+        int chapters = ChapterDistance(target);
+        bool large = chapters >= JumpPromptChapters;
         if (large) Save();
         if (!returning) trail.Push(origin);
         previous.Clear();
@@ -229,7 +249,7 @@ partial class Reader
         pendingShift = Key.None;
         HideLens();
         Show("Tip", false);
-        Txt("JumpDistance").Text = $"已{(target > origin ? "向后" : "向前")}跳转 {Math.Abs(target - origin)} 页";
+        Txt("JumpDistance").Text = $"相隔 {chapters} 章    ·    已跳转 {Math.Abs(target - origin)} 页";
         Txt("JumpFrom").Text = $"第 {origin + 1} 页";
         Txt("JumpTo").Text = $"第 {target + 1} 页";
         Txt("JumpOriginTitle").Text = book.Parts.First(p => p.Start <= origin && p.End >= origin).Title;
@@ -266,9 +286,10 @@ partial class Reader
             Say("请输入有效的总页码");
             return false;
         }
-        if (IsLargeJump(page - 1) && !control)
+        int chapters = ChapterDistance(page - 1);
+        if (chapters >= JumpPromptChapters && !control)
         {
-            Say($"将跨越 {Math.Abs(page - 1 - pos)} 页，请按 Ctrl + Enter 跳转");
+            Say($"目标相隔 {chapters} 章，请按 Ctrl + Enter 跳转");
             return false;
         }
         VisitPage(page - 1);
