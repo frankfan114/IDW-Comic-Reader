@@ -31,7 +31,7 @@ def render(order):
         "按表格从上到下阅读。左侧数字是年表中的全局顺序。一个节点通常对应一期，"
         "合刊和部分特刊共用一个节点。回顾指向前面出现过的内容，连读时不会重复打开。",
         "",
-        "在页间点「故事树图」或按 **4** 打开年表，选择阶段后点期号。按 **6** 查看当前时段的其他系列，按 **7** 返回。"
+        "在阅读器中点「故事树图」或按 **4** 打开年表，选择阶段后点期号。按 **6** 查看当前时段的其他系列，按 **7** 返回。"
         "例如《难以置信》#22 可以对照《随时变形状》#17–22。沿同系列继续会进入"
         "《黑暗塞伯坦》第 2 回，按指南连读则先读《随时变形状》#17。",
         "",
@@ -83,7 +83,7 @@ def main():
     docs = ROOT / "docs"
     targets = [(docs / "Reading-Order.md", rendered)]
     if args.wiki:
-        repo = "https://github.com/frankfan114/Yejian"
+        repo = "https://github.com/frankfan114/IDW-Comic-Reader"
         home = (docs / "Home.md").read_text(encoding="utf-8-sig")
         home = home.replace("](Reading-Order.md", f"]({repo}/wiki/Reading-Order")
         home = home.replace("](../guides/", f"]({repo}/blob/main/guides/")

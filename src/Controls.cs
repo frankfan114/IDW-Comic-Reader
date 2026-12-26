@@ -7,69 +7,118 @@ using System.Windows.Media;
 
 partial class Reader
 {
-    static readonly (string Label, double Width, double Height, double MaxWidth, double MaxHeight)[] LensSizes =
-    {
-        ("小", .28, .24, 430, 245),
-        ("中", .38, .34, 640, 375),
-        ("大", .50, .46, 920, 535),
-        ("特大", .68, .63, 1380, 825)
-    };
-    int lensSize = 2;
+    // Width is a fraction of the page under the pointer, zoom is relative to its on-screen image.
+    static readonly double[] LensWidths = { .25, .35, .50, .60, .75, .85, 1, 1.1, 1.25, 1.5 };
+    static readonly double[] LensZooms = { .5, .75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4 };
+    static readonly int[] QuickWidths = { 2, 4, 6, 8 };
+    int lensSize = 6, lensZoom = 6;
+    bool lensOn;
+    Key pendingShift = Key.None;
     bool helpVisible => Find<Grid>("HelpOverlay").Visibility == Visibility.Visible;
 
+    static string ZoomText(int i) => LensZooms[i].ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + "×";
+    static string WidthText(int i) => Math.Round(LensWidths[i] * 100) + "%";
     void SetupControls()
     {
         On("Help", () => ShowHelp(false));
         On("LensMenu", () => ShowHelp(true));
+        On("LensDetails", () => ShowHelp(true));
+        On("LensSwitch", () => { CloseHelp(); ToggleLens(); });
+        On("LensReset", () => { lensSize = lensZoom = 6; RefreshLensControls(true); });
         On("HelpClose", CloseHelp);
         Find<Border>("HelpShade").MouseLeftButtonDown += (s, e) => { e.Handled = true; CloseHelp(); };
-        var choices = Find<UniformGrid>("LensChoices");
-        var saved = Option("lens.txt").Trim();
-        for (int i = 0; i < LensSizes.Length; ++i)
+        string savedWidth = Option("lens.txt").Trim(), savedZoom = Option("lens-zoom.txt").Trim();
+        int old = Array.IndexOf(new[] { "小", "中", "大", "特大" }, savedWidth);
+        if (old >= 0) lensSize = QuickWidths[old];
+        for (int i = 0; i < LensWidths.Length; ++i)
         {
-            int size = i;
-            var preset = LensSizes[i];
-            if (saved == preset.Label)
-                lensSize = i;
-            var button = new Button
-            {
-                Content = preset.Label, FontWeight = FontWeights.SemiBold,
-                Margin = new Thickness(3, 0, 0, 0), Padding = new Thickness(5, 9, 5, 9),
-                ToolTip = "放大镜 · " + preset.Label + "    Ctrl + " + (size + 1)
-            };
-            button.Click += (s, e) =>
-            {
-                SetLensSize(size);
-                if (Find<ScrollViewer>("HelpScroll").Visibility == Visibility.Collapsed)
-                    CloseHelp();
-            };
-            choices.Children.Add(button);
+            if (savedWidth == WidthText(i)) lensSize = i;
+            if (savedZoom == ZoomText(i)) lensZoom = i;
+            int selected = i;
+            AddLensChoice("LensChoices", WidthText(i), () => SetLensSize(selected));
+            AddLensChoice("ZoomChoices", ZoomText(i), () => SetLensZoom(selected));
         }
-        SetLensSize(lensSize, false);
+        RefreshLensControls(false);
     }
 
-    void SetLensSize(int size, bool saveChoice = true)
+    void AddLensChoice(string name, string text, Action change)
     {
-        lensSize = size;
-        var label = LensSizes[size].Label;
-        Btn("LensMenu").Content = "放大镜 · " + label + " ▾";
-        Txt("LensHeading").Text = "放大镜  ·  " + label + "    2.25×";
-        var buttons = Find<UniformGrid>("LensChoices").Children;
+        var button = new Button
+        {
+            Content = text, FontFamily = new FontFamily("Segoe UI"), FontSize = 14,
+            FontWeight = FontWeights.SemiBold, Padding = new Thickness(1, 9, 1, 9),
+            Margin = new Thickness(2, 1, 2, 1)
+        };
+        button.Click += (s, e) => change();
+        Find<UniformGrid>(name).Children.Add(button);
+    }
+
+    void SelectLensOption(string name, int selected)
+    {
+        var buttons = Find<UniformGrid>(name).Children;
         for (int i = 0; i < buttons.Count; i++)
         {
             var b = (Button)buttons[i];
-            b.Background = i == size ? Ice : Dark;
-            b.Foreground = i == size ? Ink : White;
-            b.BorderBrush = i == size ? Ice : Steel;
+            b.Background = i == selected ? Ice : Dark;
+            b.Foreground = i == selected ? Ink : White;
+            b.BorderBrush = i == selected ? Ice : Steel;
         }
+    }
+
+    void RefreshLensControls(bool saveChoice)
+    {
+        string zoom = ZoomText(lensZoom), width = WidthText(lensSize);
+        var menu = Btn("LensMenu");
+        menu.Content = (lensOn ? "已开启 " : "放大镜 ") + zoom + " ▾";
+        menu.Background = lensOn ? Ice : Paint("Chip");
+        menu.Foreground = lensOn ? Ink : Ice;
+        Btn("LensSwitch").Content = lensOn ? "关闭放大镜" : "开启放大镜";
+        Txt("LensHeading").Text = "放大镜  ·  " + zoom + "    单页宽度 " + width;
+        Txt("WidthValue").Text = width;
+        Txt("ZoomValue").Text = zoom;
+        SelectLensOption("LensChoices", lensSize);
+        SelectLensOption("ZoomChoices", lensZoom);
         if (saveChoice)
         {
-            SaveOption("lens.txt", label);
-            if (!helpVisible)
-                Say("放大镜 · " + label + "    按住 Shift 查看");
-            if (Keyboard.Modifiers.HasFlag(ModifierKeys.Shift))
-                Magnify();
+            SaveOption("lens.txt", width);
+            SaveOption("lens-zoom.txt", zoom);
+            if (!helpVisible) Say("放大镜 " + zoom + "    ·    单页宽度 " + width);
         }
+        if (lensOn && !helpVisible) Magnify();
+    }
+    void SetLensSize(int size)
+    {
+        lensSize = size;
+        RefreshLensControls(true);
+    }
+    void SetLensZoom(int index)
+    {
+        lensZoom = Math.Max(0, Math.Min(LensZooms.Length - 1, index));
+        RefreshLensControls(true);
+    }
+    void ToggleLens()
+    {
+        lensOn = !lensOn;
+        if (!lensOn) HideLens();
+        RefreshLensControls(false);
+        if (picture.Source != null)
+            Say(lensOn ? "放大镜已开启    ·    再按 Shift 关闭" : "放大镜已关闭");
+    }
+
+    // Decide on key-up so holding Shift for a navigation chord never toggles the lens.
+    bool ShiftDown(Key key, ModifierKeys mods, bool repeat, bool typing)
+    {
+        bool shift = key == Key.LeftShift || key == Key.RightShift;
+        if (repeat && shift) return true;
+        pendingShift = shift && pendingShift == Key.None && !typing && !helpVisible && !atlasVisible &&
+            !sidebar && (mods & ~ModifierKeys.Shift) == 0 ? key : Key.None;
+        return shift;
+    }
+    void ShiftUp(Key key, bool typing)
+    {
+        bool toggle = pendingShift == key && key != Key.None && !typing && !helpVisible && !atlasVisible && !sidebar;
+        pendingShift = Key.None;
+        if (toggle) ToggleLens();
     }
 
     void CloseHelp()
@@ -77,20 +126,23 @@ partial class Reader
         Show("HelpOverlay", false);
         view.Focusable = true;
         view.Focus();
+        ResumeLens();
     }
 
     void ShowHelp(bool lensOnly)
     {
-        Show("Lens", false);
+        HideLens();
         Show("Tip", false);
         chromeTimer.Stop();
         var left = Find<StackPanel>("HelpLeft");
         var right = Find<StackPanel>("HelpRight");
         left.Children.Clear();
         right.Children.Clear();
-        Txt("HelpTitle").Text = lensOnly ? "放大镜大小" : "阅读快捷键";
-        Find<Border>("HelpCard").MaxWidth = lensOnly ? 630 : 800;
-        Show("HelpNote", !lensOnly);
+        Txt("HelpTitle").Text = lensOnly ? "放大镜设置" : "阅读快捷键";
+        Find<Border>("HelpCard").MaxWidth = lensOnly ? 740 : 800;
+        Show("LensSettings", lensOnly);
+        Show("LensSummary", !lensOnly);
+        Txt("HelpNote").Text = lensOnly ? "单击 Shift 开启或关闭。镜框以鼠标所在的单页为准。" : "点击可直接执行。W A S D 与方向键对应，数字也支持小键盘。";
         Show("HelpScroll", !lensOnly);
         if (!lensOnly)
         {
@@ -132,8 +184,8 @@ partial class Reader
             Digit(left, dual ? "切到单页" : "切到双页", 2);
             Digit(left, "适应窗口宽度", 3);
             Group(left, "翻页", Ice);
-            RowAction(left, "上一页", "←", () => { LeaveAtlas(); Turn(-1); }, reading);
-            RowAction(left, "下一页", "→  /  空格", () => { LeaveAtlas(); Turn(1); }, reading);
+            RowAction(left, "上一页", "A  /  ←", () => { LeaveAtlas(); Turn(-1); }, reading);
+            RowAction(left, "下一页", "D  /  →  /  空格", () => { LeaveAtlas(); Turn(1); }, reading);
             RowAction(left, "上一期", "Ctrl + ←", () => { LeaveAtlas(); ChangeIssue(-1); }, reading);
             RowAction(left, "下一期", "Ctrl + →", () => { LeaveAtlas(); ChangeIssue(1); }, reading);
 
@@ -191,6 +243,15 @@ partial class Reader
         return -1;
     }
 
+    static Key ArrowFor(Key key) => key switch
+    {
+        Key.W => Key.Up,
+        Key.A => Key.Left,
+        Key.S => Key.Down,
+        Key.D => Key.Right,
+        _ => key
+    };
+
     void Keys(object sender, KeyEventArgs e)
     {
         var key = e.Key == Key.ImeProcessed ? e.ImeProcessedKey : e.Key;
@@ -199,6 +260,8 @@ partial class Reader
 
     bool HandleKey(Key k, ModifierKeys mods, bool repeat, bool typing)
     {
+        if (ShiftDown(k, mods, repeat, typing)) return false;
+        if (!typing) k = ArrowFor(k);
         bool plain = mods == ModifierKeys.None, ctrl = mods == ModifierKeys.Control;
         int digit = DigitOf(k);
         if (helpVisible)
@@ -209,7 +272,7 @@ partial class Reader
             }
             else if (ctrl && digit >= 1 && digit <= 4)
             {
-                if (!repeat) SetLensSize(digit - 1);
+                if (!repeat) SetLensSize(QuickWidths[digit - 1]);
             }
             else if (k == Key.PageUp || k == Key.PageDown)
             {
@@ -234,6 +297,7 @@ partial class Reader
             }
             view.Focusable = true;
             view.Focus();
+            ResumeLens();
             return true;
         }
         if (plain && k == Key.F || ctrl && k == Key.Enter)
@@ -248,7 +312,7 @@ partial class Reader
         }
         if (ctrl && digit >= 1 && digit <= 4)
         {
-            if (!repeat) SetLensSize(digit - 1);
+            if (!repeat) SetLensSize(QuickWidths[digit - 1]);
             return true;
         }
         if (ctrl && digit == 0) { if (!repeat) OpenGuide(); return true; }
@@ -264,15 +328,18 @@ partial class Reader
         }
         if (mods == ModifierKeys.Shift && (k == Key.Left || k == Key.Right))
         {
-            Show("Lens", false);
             if (Guided) SeriesJump(k == Key.Left ? -1 : 1);
             return true;
         }
         if (ctrl && (k == Key.Left || k == Key.Right)) ChangeIssue(k == Key.Left ? -1 : 1);
-        else if (ctrl && (k == Key.Up || k == Key.Down)) Zoom(k == Key.Up ? 1.2 : 1 / 1.2);
-        else if (k == Key.LeftShift || k == Key.RightShift) Magnify();
+        else if (ctrl && (k == Key.Up || k == Key.Down))
+        {
+            if (lensOn) SetLensZoom(lensZoom + (k == Key.Up ? 1 : -1));
+            else Zoom(k == Key.Up ? 1.2 : 1 / 1.2);
+        }
         else if (!plain) return false;
         else if (k == Key.Escape && sidebar) SetSidebar(false);
+        else if (k == Key.Escape && lensOn) ToggleLens();
         else if (k == Key.Escape && mode != 0) SetMode(0);
         else if (k == Key.Escape && full) Fullscreen();
         else if (k == Key.Tab) { if (!repeat) Panel(); }

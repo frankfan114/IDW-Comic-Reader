@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1200" height="344" viewBox="0 0 1200 344" role="img" aria-labelledby="title desc">
-  <title id="title">YEJIAN · 页间</title>
+  <title id="title">IDW漫画阅读器 · 变形金刚 IDW G1</title>
   <desc id="desc">变形金刚 IDW G1 漫画阅读器。冰蓝和绯红的阅读路线延伸至机械面甲，中央是翻开的书页。</desc>
   <defs>
     <linearGradient id="sky" x2="1" y2=".22">
@@ -30,7 +30,7 @@
     <filter id="glow" x="-60%" y="-175%" width="220%" height="450%">
       <feGaussianBlur stdDeviation="5"/>
     </filter>
-    <path id="type" fill-rule="evenodd" d="M0 0H32L58 34 84 0H116L72 57V91H43V57ZM124 0H218V21H151V35H208V55H151V70H218V91H124ZM230 0H327V73L310 91H246L228 73V54H255V64L260 69H294L299 64V22H230ZM342 0H371V91H342ZM386 91L425 0H461L501 91H471L464 74H421L414 91ZM429 54H456L443 21ZM511 91V0H541L595 53V0H622V91H593L538 37V91Z"/>
+    <path id="type" fill-rule="evenodd" d="M0 0H76V20H52V71H76V91H0V71H24V20H0ZM86 0H171L196 23V68L171 91H86ZM114 21V70H158L168 60V31L158 21ZM200 0H229L240 55L258 9H280L298 55L309 0H338L317 91H287L269 46L251 91H221Z"/>
     <g id="shell">
       <path fill="#060e1b" stroke="currentColor" stroke-width="1.8" d="M0-131L-56-123-92-97-104-65-151-112-140-22-161-38-145 24-108 57-103 90-64 121-56 116-26 147H0"/>
       <path fill="currentColor" opacity=".8" d="M-151-112L-104-65-102-36-133-63-124-16-140-22Z"/>
@@ -104,14 +104,12 @@
   <g transform="translate(66 73)" font-family="Segoe UI,Arial,sans-serif">
     <path fill="#ff435b" d="M0 21L7 0H13L6 21ZM11 21L18 0H24L17 21ZM22 21L29 0H35L28 21Z"/>
     <text x="51" y="18" font-weight="700" font-size="20" letter-spacing="5.4" fill="#98eaff">TRANSFORMERS  /  IDW G1</text>
-    <g transform="translate(14 49) skewX(-9) scale(.93 1)">
+    <g transform="translate(14 49) skewX(-9) scale(1.47 1)">
       <use xlink:href="#type" fill="#1c435d" transform="translate(0 6)"/>
       <use xlink:href="#type" fill="url(#chrome)"/>
     </g>
     <g font-family="Microsoft YaHei UI,PingFang SC,Noto Sans CJK SC,sans-serif" font-size="31" font-weight="700">
-      <text x="0" y="198" fill="#f5fbff" letter-spacing="8">页间</text>
-      <path stroke="#456985" stroke-width="2" d="M99 171V200"/>
-      <text x="123" y="198" fill="#aadaee" letter-spacing="4">变形金刚漫画阅读器</text>
+      <text x="0" y="198" fill="#e8f7ff" letter-spacing="6">变形金刚漫画阅读器</text>
     </g>
   </g>
   <path d="M0 0H194L179 8H0ZM1200 344H996L1011 336H1200Z" fill="url(#hot)"/>

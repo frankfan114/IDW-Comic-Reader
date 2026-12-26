@@ -122,7 +122,12 @@ sealed class Guide
 }
 sealed class Shelf
 {
-    public const string FileName = "页间书库.yj.xml";
+    public const string FileName = "IDW书库.yj.xml";
+    public static string MappingAt(string directory)
+    {
+        var path = Path.Combine(directory, FileName);
+        return File.Exists(path) ? path : Path.Combine(directory, "页间书库.yj.xml");
+    }
     public string Home, Root;
     public readonly Dictionary<string, List<string>> Paths = new Dictionary<string, List<string>>();
     public static string Detect(string location)
@@ -134,7 +139,7 @@ sealed class Shelf
             var dir = Directory.Exists(location) ? new DirectoryInfo(location) : new FileInfo(location).Directory;
             for (int i = 0; i < 8 && dir != null; i++, dir = dir.Parent)
             {
-                var file = Path.Combine(dir.FullName, FileName);
+                var file = MappingAt(dir.FullName);
                 if (File.Exists(file))
                     return file;
             }
@@ -168,7 +173,7 @@ sealed class Shelf
         file = Path.GetFullPath(file);
         if (Directory.Exists(file))
         {
-            var xml = Path.Combine(file, FileName);
+            var xml = MappingAt(file);
             if (!File.Exists(xml))
             {
                 shelf.Root = file;

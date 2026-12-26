@@ -58,7 +58,7 @@ partial class Reader
         {
             if (f.ShowDialog() != System.Windows.Forms.DialogResult.OK)
                 return;
-            string xml = Path.Combine(f.SelectedPath, Shelf.FileName);
+            string xml = Shelf.MappingAt(f.SelectedPath);
             mapPath = File.Exists(xml) ? xml : f.SelectedPath;
             CloseAtlas();
             OpenGuide();

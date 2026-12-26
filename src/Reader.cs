@@ -20,7 +20,15 @@ using Path = System.IO.Path;
 using Image = System.Windows.Controls.Image;
 partial class Reader
 {
-    readonly string Store = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "YejianReader");
+    // Keep the previous reading history in place on upgraded PCs.
+    static string PreferenceFolder()
+    {
+        string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        var previous = Path.Combine(local, "YejianReader");
+        var current = Path.Combine(local, "IDWComicReader");
+        return !Directory.Exists(current) && Directory.Exists(previous) ? previous : current;
+    }
+    readonly string Store = PreferenceFolder();
     static readonly SolidColorBrush Ice = Paint("Ice"), White = Paint("Text"), Muted = Paint("Muted"), Select = Paint("Selected"), Dark = Paint("Slate");
     static SolidColorBrush Paint(string name) => Alloy.Get(name);
     Window w;
@@ -62,7 +70,7 @@ partial class Reader
         }
         catch (Exception e)
         {
-            MessageBox.Show(e.Message, "页间 · 启动失败");
+            MessageBox.Show(e.Message, "IDW漫画阅读器 · 启动失败");
             return 1;
         }
     }
@@ -107,11 +115,8 @@ partial class Reader
             if (Keyboard.FocusedElement is TextBox || Keyboard.Modifiers != ModifierKeys.None)
                 return;
             string text = e.Text.ToUpperInvariant();
-            if (text == "F" && !helpVisible)
-            {
-                Fullscreen();
-                e.Handled = true;
-            }
+            if (text.Length == 1 && "FWASD".Contains(text) && !helpVisible)
+                e.Handled = HandleKey((Key)Enum.Parse(typeof(Key), text), ModifierKeys.None, false, false);
         };
         w.Drop += (s, e) => { var a = e.Data.GetData(DataFormats.FileDrop) as string[]; if (a != null && a.Length > 0) Open(a[0]); };
         w.DragOver += (s, e) => { e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None; e.Handled = true; };
@@ -141,10 +146,10 @@ partial class Reader
         track.MouseLeftButtonUp += (s, e) => { if (!seeking) return; seeking = false; track.ReleaseMouseCapture(); Seek(e, true); };
         track.LostMouseCapture += (s, e) => { seeking = false; };
         view.PreviewMouseWheel += Wheel;
-        view.PreviewMouseLeftButtonDown += (s, e) => { if (sidebar) { SetSidebar(false); e.Handled = true; return; } view.Focusable = true; view.Focus(); down = e.GetPosition(view); dragging = true; went = false; startX = view.HorizontalOffset; startY = view.VerticalOffset; view.CaptureMouse(); e.Handled = true; };
+        view.PreviewMouseLeftButtonDown += (s, e) => { if (sidebar) { SetSidebar(false); e.Handled = true; return; } view.Focusable = true; view.Focus(); down = e.GetPosition(view); dragging = true; HideLens(); went = false; startX = view.HorizontalOffset; startY = view.VerticalOffset; view.CaptureMouse(); e.Handled = true; };
         view.MouseMove += (s, e) => { if (!dragging) return; var diff = e.GetPosition(view) - down; if (diff.Length > 5) went = true; if (went) { view.ScrollToHorizontalOffset(startX - diff.X); view.ScrollToVerticalOffset(startY - diff.Y); } };
         view.PreviewMouseLeftButtonUp += (s, e) => { if (!dragging) return; dragging = false; view.ReleaseMouseCapture(); if (!went) Turn(e.GetPosition(view).X < view.ActualWidth * .46 ? -1 : 1); e.Handled = true; };
-        view.LostMouseCapture += (s, e) => dragging = false;
+        view.LostMouseCapture += (s, e) => { dragging = false; ResumeLens(); };
         view.MouseRightButtonUp += (s, e) => { if (full) Fullscreen(); else Panel(); };
         SetupRoutes();
         SetupSurface();
@@ -203,7 +208,7 @@ partial class Reader
                 last = 0;
             pos = -1;
             part = -1;
-            w.Title = "页间  ·  " + book.Name;
+            w.Title = "IDW漫画阅读器  ·  " + book.Name;
             Txt("Series").Text = b.Name;
             Txt("Series").ToolTip = b.Shelf?.Root ?? b.Location;
             Txt("Summary").Text = guided ? b.Parts.Count + " / " + b.Timeline.Items.Count + " 节已匹配" : b.Volumes.Count + " 册   ·   " + b.Count.ToString("N0") + " 页";
@@ -225,7 +230,7 @@ partial class Reader
             }
             mode = 0;
             Go(b.First >= 0 ? b.First : last);
-            Say("自动适屏   ·   移到顶边显示工具栏   ·   按住 Shift 看细节");
+            Say("自动适屏   ·   移到顶边显示工具栏   ·   轻按 Shift 开关放大镜");
             try
             {
                 var cover = await Task.Run(() => b.Pages[0].Load(115));
@@ -388,7 +393,7 @@ partial class Reader
         }
         view.Focusable = true;
         view.Focus();
-        Show("Lens", false);
+        HideLens();
         if (sidebar)
             SetSidebar(false);
         int old = part;
@@ -560,7 +565,8 @@ partial class Reader
         e.Handled = true;
         if (Keyboard.Modifiers.HasFlag(ModifierKeys.Control))
         {
-            Zoom(e.Delta > 0 ? 1.15 : 1 / 1.15);
+            if (lensOn) SetLensZoom(lensZoom + (e.Delta > 0 ? 1 : -1));
+            else Zoom(e.Delta > 0 ? 1.15 : 1 / 1.15);
             return;
         }
         int dir = e.Delta < 0 ? 1 : -1;

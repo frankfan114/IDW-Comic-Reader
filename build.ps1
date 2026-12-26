@@ -19,9 +19,9 @@ $flags = @('/nologo','/noconfig','/nostdlib+','/platform:x64','/optimize+','/deb
 foreach ($ref in $refs) { $flags += "/reference:$framework\$ref.dll" }
 foreach ($ref in @('Foundation','Storage','Data','System','Graphics')) { $flags += "/reference:$winmd\Windows.$ref.winmd" }
 $sources = @(Get-ChildItem -LiteralPath $src -Filter '*.cs' -File | Sort-Object Name | ForEach-Object { $_.FullName })
-& dotnet $compiler @flags  '/target:winexe' "/win32manifest:$src\app.manifest" "/win32icon:$src\book.ico" "/out:$bin\Yejian.exe" @sources
+& dotnet $compiler @flags  '/target:winexe' "/win32manifest:$src\app.manifest" "/win32icon:$src\book.ico" "/out:$bin\IDW漫画阅读器.exe" @sources
 if ($LASTEXITCODE) { throw 'Compilation failed' }
-Write-Host "Built $bin\Yejian.exe"
+Write-Host "Built $bin\IDW漫画阅读器.exe"
 if ($Test -or $Library) {
     & dotnet $compiler @flags '/target:exe' '/main:ReaderTests' "/out:$bin\Tests.exe" @sources "$root\tests\ReaderTests.cs"
     if ($LASTEXITCODE) { throw 'Test compilation failed' }

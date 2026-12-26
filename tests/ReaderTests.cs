@@ -30,7 +30,7 @@ static class ReaderTests
     }
     static void TempBook()
     {
-        string tmp = Path.Combine(Path.GetTempPath(), "Yejian-Test-" + Guid.NewGuid().ToString("N"));
+        string tmp = Path.Combine(Path.GetTempPath(), "IDWComicReader-Test-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(tmp);
         try
         {
@@ -216,7 +216,7 @@ partial class Reader
 
     public static void VerifyReaderLayout(Window window)
     {
-        string temp = Path.Combine(Path.GetTempPath(), "Yejian-Layout-" + Guid.NewGuid().ToString("N"));
+        string temp = Path.Combine(Path.GetTempPath(), "IDWComicReader-Layout-" + Guid.NewGuid().ToString("N"));
         var r = new Reader(temp) { w = window };
         r.picture = r.Find<System.Windows.Controls.Image>("Picture");
         r.view = r.Find<System.Windows.Controls.ScrollViewer>("Viewport");
@@ -317,37 +317,101 @@ partial class Reader
                 Verify(card.ActualWidth <= size.Width && card.ActualHeight <= size.Height && scroller.ViewportHeight > 0, "help bounds");
             }
             Verify(Press(Key.Escape) && !r.helpVisible, "close help");
-            Verify(r.lensSize == 2 && Press(Key.NumPad4, ModifierKeys.Control) && r.lensSize == 3, "lens preset");
-            Verify(File.ReadAllText(Path.Combine(temp, "lens.txt")) == "特大", "lens preference");
-            r.Btn("LensMenu").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            var choices = r.Find<System.Windows.Controls.Primitives.UniformGrid>("LensChoices");
-            Verify(r.helpVisible && choices.Children.Count == 4, "lens choices");
-            ((Button)choices.Children[0]).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            Verify(!r.helpVisible && r.lensSize == 0, "lens click");
+            Verify(ArrowFor(Key.A) == Key.Left && ArrowFor(Key.D) == Key.Right &&
+                ArrowFor(Key.W) == Key.Up && ArrowFor(Key.S) == Key.Down, "WASD");
+            foreach (var k in new[] { Key.W, Key.A, Key.S, Key.D })
+                Verify(!Press(k, typing: true), "WASD text input");
+            void ShiftTap(Key key)
+            {
+                Press(key, ModifierKeys.Shift);
+                Press(key, ModifierKeys.Shift, repeat: true);
+                r.ShiftUp(key, false);
+            }
+            Verify(!r.lensOn && r.lensSize == 6 && r.lensZoom == 6, "initial lens");
+            ShiftTap(Key.LeftShift);
+            Verify(r.lensOn && Press(Key.W, ModifierKeys.Control) && r.lensZoom == 7, "tap and zoom");
+            Verify(Press(Key.S, ModifierKeys.Control) && r.lensZoom == 6, "zoom down");
+            foreach (var k in new[] { Key.A, Key.D, Key.Left, Key.Right })
+            {
+                Press(Key.LeftShift, ModifierKeys.Shift);
+                Verify(Press(k, ModifierKeys.Shift), "series chord");
+                r.ShiftUp(Key.LeftShift, false);
+                Verify(r.lensOn, "chord preserves lens");
+            }
+            ShiftTap(Key.RightShift);
+            Verify(!r.lensOn, "second tap closes lens");
+            Press(Key.LeftShift, ModifierKeys.Shift, typing: true);
+            r.ShiftUp(Key.LeftShift, true);
+            Verify(!r.lensOn, "Shift when typing");
+            Verify(Press(Key.NumPad4, ModifierKeys.Control) && r.lensSize == 8, "lens shortcut");
+            void Click(Button b) => b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Click(r.Btn("LensMenu"));
+            var widths = r.Find<System.Windows.Controls.Primitives.UniformGrid>("LensChoices");
+            var zooms = r.Find<System.Windows.Controls.Primitives.UniformGrid>("ZoomChoices");
+            Verify(r.helpVisible && widths.Children.Count == 10 && zooms.Children.Count == 10, "lens choices");
+            for (int i = 0; i < 10; i++)
+            {
+                Click((Button)widths.Children[i]);
+                Click((Button)zooms.Children[9 - i]);
+                Verify(r.helpVisible && r.lensSize == i && r.lensZoom == 9 - i &&
+                    r.Option("lens.txt") == WidthText(i) && r.Option("lens-zoom.txt") == ZoomText(9 - i), "lens settings");
+            }
+            Click(r.Btn("LensReset"));
+            Click(r.Btn("LensSwitch"));
+            Verify(!r.helpVisible && r.lensSize == 6 && r.lensZoom == 6 && r.lensOn, "lens reset");
+            Verify(Press(Key.Escape) && !r.lensOn, "escape closes lens");
+            int checks = 0;
             foreach (var size in new[] { new Size(680, 460), new Size(1920, 1080), new Size(3840, 2160), new Size(1080, 1920) })
             {
-                var bounds = new Rect(size);
-                foreach (var corner in new[] { bounds.TopLeft, bounds.TopRight, bounds.BottomLeft, bounds.BottomRight })
+                var layout = SpreadLayout.Measure(size.Width, size.Height, 800, 1200, 950, 1250);
+                var display = new Size(layout.Width * layout.Fit, layout.Height * layout.Fit);
+                foreach (var source in new[] { layout.First, layout.Second })
                 {
-                    double prior = 0;
-                    for (int i = 0; i < LensSizes.Length; i++)
+                    var page = ShownPage(source, layout, display);
+                    foreach (var corner in new[] { page.TopLeft, page.TopRight, page.BottomLeft, page.BottomRight })
+                    for (int i = 0; i < LensWidths.Length; i++)
+                    for (int j = 0; j < LensZooms.Length; j++)
                     {
-                        var lens = LensGeometry(size, size, corner, corner, i);
-                        Verify(bounds.Contains(lens.Frame) && lens.Frame.Width > prior, "lens bounds");
-                        Verify(new Rect(0, 0, 1, 1).Contains(lens.Sample), "lens source");
-                        Verify(Math.Abs((lens.Frame.Width - 4) / lens.Sample.Width / size.Width - 2.25) < 1e-6, "magnification");
-                        prior = lens.Frame.Width;
+                        var lens = LensGeometry(size, page, corner, corner, i, j);
+                        Verify(new Rect(size).Contains(lens.Frame), "lens bounds");
+                        Verify(Math.Abs(lens.Frame.Width - Math.Min(size.Width, page.Width * LensWidths[i])) < 1e-6, "single page width");
+                        var unit = new Rect(0, 0, 1, 1);
+                        Verify(unit.Contains(lens.Sample) && unit.Contains(lens.Viewport), "lens source");
+                        double x = (lens.Frame.Width - 4) * lens.Viewport.Width / lens.Sample.Width / page.Width;
+                        double y = (lens.Frame.Height - 4) * lens.Viewport.Height / lens.Sample.Height / page.Height;
+                        Verify(Math.Abs(x - LensZooms[j]) < 1e-6 && Math.Abs(y - x) < 1e-6, "true magnification");
+                        checks++;
                     }
                 }
             }
+            var other = BitmapSource.Create(110, 140, 96, 96, PixelFormats.Bgra32, null, new byte[110 * 140 * 4], 110 * 4);
+            r.DisplayPages(bitmap, other);
+            r.Resize();
+            root.UpdateLayout();
+            var right = ShownPage(r.spread.Second, r.spread, r.picture.RenderSize);
+            r.PaintLens(new Point(50, 50), new Point(right.X + 5, right.Y + 5));
+            var image = r.Find<Border>("LensImage");
+            Verify((image.Background as ImageBrush)?.ImageSource == other, "sample only the second page");
+            r.PaintLens(new Point(), new Point(5, 5));
+            Verify((image.Background as ImageBrush)?.ImageSource == bitmap, "sample only the first page");
+            r.HideLens();
+            Verify(image.Background == null, "release lens image");
+            string old = Path.Combine(temp, "页间书库.yj.xml"), current = Path.Combine(temp, Shelf.FileName);
+            File.WriteAllText(old, "");
+            Verify(Shelf.MappingAt(temp) == old, "existing library");
+            File.WriteAllText(current, "");
+            Verify(Shelf.MappingAt(temp) == current, "new library");
+            File.Delete(old);
+            File.Delete(current);
             r.timer.Stop();
-            Console.WriteLine("Verified number keys, fullscreen, help panel and 64 lens layouts");
+            Console.WriteLine($"Verified WASD, Shift, fullscreen, help, settings and {checks} lens layouts");
         }
         finally
         {
             r.chromeTimer.Stop();
             File.Delete(Path.Combine(temp, "diagram.txt"));
             File.Delete(Path.Combine(temp, "lens.txt"));
+            File.Delete(Path.Combine(temp, "lens-zoom.txt"));
             if (Directory.Exists(temp))
                 Directory.Delete(temp);
         }

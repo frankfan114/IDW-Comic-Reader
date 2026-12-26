@@ -106,7 +106,7 @@ partial class Reader
             return;
         SetSidebar(false);
         Bars(false);
-        Show("Lens", false);
+        HideLens();
         building = true;
         era = stage;
         peerMode = peers && Current != null;
