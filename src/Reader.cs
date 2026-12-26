@@ -107,11 +107,9 @@ partial class Reader
             if (Keyboard.FocusedElement is TextBox || Keyboard.Modifiers != ModifierKeys.None)
                 return;
             string text = e.Text.ToUpperInvariant();
-            if (text == "T" || text == "S" || text == "B")
-                e.Handled = RouteKeys((Key)Enum.Parse(typeof(Key), text), false);
-            if (!atlasVisible && text == "D")
+            if (text == "F" && !helpVisible)
             {
-                TogglePair();
+                Fullscreen();
                 e.Handled = true;
             }
         };
@@ -123,7 +121,6 @@ partial class Reader
         On("Menu", Panel);
         On("CloseSide", Panel);
         On("Full", Fullscreen);
-        On("Help", Help);
         On("BackIssue", () => ChangeIssue(-1));
         On("ForwardIssue", () => ChangeIssue(1));
         On("Previous", () => Turn(-1));
@@ -159,10 +156,6 @@ partial class Reader
         Show("Tip", true);
         timer.Stop();
         timer.Start();
-    }
-    void Help()
-    {
-        MessageBox.Show(w, "D   双页 / 单页切换\n← / →   上一组、下一组　　空格   下一页\nCtrl + ← / →   上一期、下一期\n滚轮   翻页或上下滚动　　拖动   平移\nCtrl + 滚轮 或 + / −   缩放\n0   自动适屏　　1   原尺寸　　W   适宽\nShift   按住局部放大\nTab   切换目录　　Ctrl + G   跳到总页码\nF11   全屏　　Esc 或右键   退出全屏\nHome / End   首页、末页\nCtrl + H   默认指南　  T   故事树图\nS   同期故事　　B   返回上次跳转\n[ / ]   同系列上一期、下一期\n\n支持拖入图片、文件夹、ZIP、CBZ、PDF 和书库映射。\n每本漫画的阅读页码自动保存在本机。", "页间 · 快捷键");
     }
     void PickZip()
     {
@@ -534,7 +527,7 @@ partial class Reader
         Bars(false);
         SetMode(0);
         if (full)
-            Say("完整适屏   ·   移到顶边显示工具栏   ·   Esc 退出全屏");
+            Say("完整适屏   ·   移到顶边显示工具栏   ·   F 退出全屏");
     }
     void SetMode(int m)
     {
@@ -575,96 +568,5 @@ partial class Reader
             view.ScrollToVerticalOffset(view.VerticalOffset + dir * Math.Max(60, view.ViewportHeight * .22));
         else
             Turn(dir);
-    }
-    void Keys(object sender, KeyEventArgs e)
-    {
-        var k = e.Key == Key.ImeProcessed ? e.ImeProcessedKey : e.Key;
-        bool ctrl = Keyboard.Modifiers.HasFlag(ModifierKeys.Control);
-        if (atlasVisible && Find<TextBox>("Search").IsKeyboardFocusWithin && k != Key.Escape)
-            return;
-        if (RouteKeys(k, ctrl))
-        {
-            e.Handled = true;
-            return;
-        }
-        if (jump.IsKeyboardFocusWithin && k != Key.Left && k != Key.Right && k != Key.F11 && k != Key.D && k != Key.Tab && k != Key.Space && k != Key.PageUp && k != Key.PageDown && k != Key.F1)
-        {
-            if (k == Key.Enter)
-            {
-                int i;
-                if (int.TryParse(jump.Text, out i) && book != null && i >= 1 && i <= book.Count)
-                    Go(i - 1);
-                else
-                    Say("请输入有效的总页码");
-                view.Focusable = true;
-                view.Focus();
-                e.Handled = true;
-            }
-            else if (k == Key.Escape)
-            {
-                view.Focusable = true;
-                view.Focus();
-                e.Handled = true;
-            }
-            return;
-        }
-        e.Handled = true;
-        if (k == Key.LeftShift || k == Key.RightShift)
-            Magnify();
-        else if (k == Key.Escape && sidebar)
-            SetSidebar(false);
-        else if (k == Key.Escape && mode != 0)
-            SetMode(0);
-        else if (k == Key.D && !ctrl)
-            TogglePair();
-        else if (k == Key.F11 || k == Key.Escape && full)
-            Fullscreen();
-        else if (k == Key.F1)
-            Help();
-        else if (k == Key.Tab)
-            Panel();
-        else if (k == Key.H && ctrl)
-            OpenGuide();
-        else if (k == Key.O && ctrl)
-            PickZip();
-        else if (k == Key.G && ctrl)
-        {
-            SetSidebar(false);
-            Bars(true);
-            jump.Focus();
-            jump.SelectAll();
-        }
-        else if (k == Key.Right && ctrl)
-            ChangeIssue(1);
-        else if (k == Key.Left && ctrl)
-            ChangeIssue(-1);
-        else if (k == Key.Right || k == Key.Space || k == Key.PageDown)
-            Turn(1);
-        else if (k == Key.Left || k == Key.Back || k == Key.PageUp)
-            Turn(-1);
-        else if (k == Key.Home)
-            Go(0);
-        else if (k == Key.End && book != null)
-            Go(book.Count - 1);
-        else if (k == Key.Up || k == Key.Down)
-        {
-            var d = k == Key.Down ? 1 : -1;
-            if (mode != 0 && view.ScrollableHeight > 1)
-                view.ScrollToVerticalOffset(view.VerticalOffset + d * 100);
-            else
-                Turn(d);
-        }
-        else if (k == Key.Add || k == Key.OemPlus)
-            Zoom(1.2);
-        else if (k == Key.Subtract || k == Key.OemMinus)
-            Zoom(1 / 1.2);
-        else if (k == Key.W)
-            SetMode(1);
-        else if (k == Key.D0)
-            SetMode(0);
-        else if (k == Key.D1)
-            SetMode(2);
-        else
-            e.Handled = false;
     }
 }

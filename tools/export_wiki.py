@@ -31,7 +31,7 @@ def render(order):
         "按表格从上到下阅读。左侧数字是年表中的全局顺序。一个节点通常对应一期，"
         "合刊和部分特刊共用一个节点。回顾指向前面出现过的内容，连读时不会重复打开。",
         "",
-        "在页间点「故事树图」或按 **T** 打开年表，选择阶段后点期号。按 **S** 查看当前时段的其他系列，按 **B** 返回。"
+        "在页间点「故事树图」或按 **4** 打开年表，选择阶段后点期号。按 **6** 查看当前时段的其他系列，按 **7** 返回。"
         "例如《难以置信》#22 可以对照《随时变形状》#17–22。沿同系列继续会进入"
         "《黑暗塞伯坦》第 2 回，按指南连读则先读《随时变形状》#17。",
         "",
@@ -76,21 +76,25 @@ def render(order):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--wiki", type=Path, help="Also update Reading-Order.md in a Wiki checkout")
+    parser.add_argument("--wiki", type=Path, help="Sync the guide and reader manual to a Wiki checkout")
     parser.add_argument("--check", action="store_true", help="Fail instead of updating stale files")
     args = parser.parse_args()
     rendered = render(ET.parse(ROOT / "guides/default.xml").getroot())
-    targets = [ROOT / "docs"]
+    docs = ROOT / "docs"
+    targets = [(docs / "Reading-Order.md", rendered)]
     if args.wiki:
-        targets.append(args.wiki)
-    for target in targets:
-        path = target / "Reading-Order.md"
+        repo = "https://github.com/frankfan114/Yejian"
+        home = (docs / "Home.md").read_text(encoding="utf-8-sig")
+        home = home.replace("](Reading-Order.md", f"]({repo}/wiki/Reading-Order")
+        home = home.replace("](../guides/", f"]({repo}/blob/main/guides/")
+        targets.extend([(args.wiki / "Reading-Order.md", rendered), (args.wiki / "Home.md", home)])
+    for path, content in targets:
         if args.check:
-            if not path.is_file() or path.read_text(encoding="utf-8") != rendered:
+            if not path.is_file() or path.read_text(encoding="utf-8") != content:
                 raise SystemExit(f"Out of date: {path}")
         else:
-            target.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(rendered.encode("utf-8"))
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(content.encode("utf-8"))
         print(f"OK {path.name}")
 
 

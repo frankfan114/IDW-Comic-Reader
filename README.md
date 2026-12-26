@@ -32,13 +32,9 @@
 </picture>
 
 <details>
-<summary><strong>查看横向树和线路图</strong></summary>
+<summary><strong>查看线路图</strong></summary>
 
-**横向树**　从阶段展开到时段、系列和单期。收起已经看完的分支，保留正在追的故事。
-
-![按阶段和系列逐层展开的横向树](docs/assets/branches.png)
-
-**线路图**　每条纵线对应一个系列。沿线往下读，或顺着虚线找到同一时段的其他作品。
+每条纵线对应一个系列。沿线往下读，或顺着虚线找到同一时段的其他作品。
 
 ![沿线路图对照同时期的不同系列](docs/assets/routes.png)
 
@@ -56,8 +52,10 @@
    .\bin\Yejian.exe
    ```
 
-3. 拖入图片文件夹、ZIP、CBZ 或 PDF 即可阅读。按 <kbd>0</kbd> 让双页完整适配窗口，按 <kbd>F11</kbd> 全屏，按住 <kbd>Shift</kbd> 查看局部细节。
-4. 要按年表连读，照着[映射示例](examples/library.example.xml)配置书库，在故事树中点「选择书库」。[查看接入步骤和快捷键](docs/Home.md#接入书库)。
+3. 拖入图片文件夹、ZIP、CBZ 或 PDF。按 <kbd>F</kbd> 切换全屏，<kbd>0</kbd> 让画面适配窗口，<kbd>2</kbd> 切换单双页。
+4. 想按年表连读，可先[接入书库](docs/Home.md#接入书库)。按 <kbd>4</kbd> 打开时间树，<kbd>5</kbd> 切到线路图。
+
+点工具栏的 **?** 或按 <kbd>9</kbd> 查看快捷键。按住 <kbd>Shift</kbd> 移动鼠标放大细节，点「放大镜」可在小、中、大、特大四档之间切换。
 
 **还没有书库？** 可以先浏览 [13 个阶段的完整年表](docs/Reading-Order.md)，或直接去 [双线启航](docs/Reading-Order.md#05-双线启航) · [组合金刚之战](docs/Reading-Order.md#08-组合金刚之战) · [终局](docs/Reading-Order.md#13-终局)。
 
@@ -67,4 +65,4 @@
 
 页间是非官方同好项目。阅读顺序根据 TFMEMORY、塞联阵署名的指南整理。仓库提供阅读器和文字索引，不含漫画、扫描页或个人书库。阅读进度仅保存在本机。
 
-[Wiki](https://github.com/frankfan114/Yejian/wiki)　·　[维护阅读指南](docs/Home.md#维护指南和-wiki)　·　[Windows 构建与测试](https://github.com/frankfan114/Yejian/actions/workflows/windows.yml)
+[Wiki](https://github.com/frankfan114/Yejian/wiki)　·　[Windows 构建与测试](https://github.com/frankfan114/Yejian/actions/workflows/windows.yml)

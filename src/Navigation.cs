@@ -11,7 +11,7 @@ partial class Reader
     bool follow, awaitingPage;
     Stack<int> trail = new Stack<int>();
     Issue Current => book != null && part >= 0 && part < book.Parts.Count ? book.Parts[part].Node : null;
-    bool atlasVisible => Find<Grid>("Atlas").IsVisible;
+    bool atlasVisible => Find<Grid>("Atlas").Visibility == System.Windows.Visibility.Visible;
     const string DirectoryMode = "directory";
     bool Guided => book?.Timeline != null;
     void SetupRoutes()
@@ -174,57 +174,6 @@ partial class Reader
             catch (Exception ex) { System.Diagnostics.Trace.WriteLine(ex.Message); }
         }
         return 0;
-    }
-    bool RouteKeys(Key k, bool ctrl)
-    {
-        if (atlasVisible)
-        {
-            if (k == Key.Escape)
-            {
-                CloseAtlas();
-                return true;
-            }
-            if (Find<TextBox>("Search").IsKeyboardFocusWithin)
-                return false;
-            if (k == Key.T || k == Key.S)
-            {
-                CloseAtlas();
-                return true;
-            }
-            if (k == Key.Left || k == Key.Right)
-            {
-                ShowAtlas(Math.Max(0, Math.Min(book.Timeline.Eras.Count - 1, era + (k == Key.Right ? 1 : -1))), false);
-                return true;
-            }
-            if (k == Key.F && ctrl)
-            {
-                Find<TextBox>("Search").Focus();
-                return true;
-            }
-            return true;
-        }
-        if (!Guided || ctrl)
-            return false;
-        switch (k)
-        {
-            case Key.T:
-                ShowAtlas(Current?.Moment.Era.Index ?? 0, false);
-                return true;
-            case Key.S:
-                ShowAtlas(Current?.Moment.Era.Index ?? 0, true);
-                return true;
-            case Key.B:
-                ReturnPage();
-                return true;
-            case Key.OemOpenBrackets:
-                SeriesJump(-1);
-                return true;
-            case Key.OemCloseBrackets:
-                SeriesJump(1);
-                return true;
-            default:
-                return false;
-        }
     }
     void SeriesJump(int direction)
     {

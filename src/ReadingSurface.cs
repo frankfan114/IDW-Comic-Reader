@@ -44,7 +44,7 @@ partial class Reader
     BitmapSource leftPage, rightPage;
     bool stacked, controls = true;
     DispatcherTimer chromeTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1500) };
-    static readonly string[] MapNames = { "Time", "Family", "Metro" };
+    static readonly string[] MapNames = { "Time", "Metro" };
     void HighlightDiagrams()
     {
         for (int n = 0; n < MapNames.Length; n++)
@@ -61,12 +61,12 @@ partial class Reader
     }
     void SetupSurface()
     {
-        var options = MapNames;
-        for (int i = 0; i < 3; i++)
+        SetupControls();
+        for (int i = 0; i < MapNames.Length; i++)
         {
-            int index = i;
+            var choice = (Diagram)i;
             foreach (var prefix in new[] { "Edge", "Top", "Side" })
-                On(prefix + options[i], () => ChooseDiagram(index));
+                On(prefix + MapNames[i], () => ChooseDiagram(choice));
         }
         HighlightDiagrams();
         On("EdgeMenu", Panel);
@@ -79,7 +79,7 @@ partial class Reader
         };
         w.PreviewMouseMove += (s, e) =>
         {
-            if (atlasVisible || sidebar || dragging || seeking)
+            if (helpVisible || atlasVisible || sidebar || dragging || seeking)
                 return;
             Point p = e.GetPosition(stage);
             if (Keyboard.Modifiers.HasFlag(ModifierKeys.Shift))
@@ -102,15 +102,14 @@ partial class Reader
         w.Loaded += (s, e) => Bars(true);
         w.WindowState = WindowState.Maximized;
     }
-    void ChooseDiagram(int index)
+    void ChooseDiagram(Diagram choice)
     {
         if (!Guided)
             return;
-        diagram = (Diagram)index;
+        diagram = choice;
         HighlightDiagrams();
         if (atlasVisible)
         {
-            folded.Clear();
             locateAfter = true;
             SaveOption("diagram.txt", diagram.ToString());
             DrawAtlas();
@@ -138,7 +137,7 @@ partial class Reader
         Show("ViewChoices", Guided);
         Show("SideMaps", Guided);
         Show("Scale", !Guided || stage.ActualWidth >= 780);
-        Show("Help", !Guided || stage.ActualWidth >= 780);
+        Show("Wide", !Guided || stage.ActualWidth >= 760);
         Show("Previous", !full && !sidebar && (controls || gap >= 68));
         Show("Next", !full && (controls || gap >= 68));
         Find<Border>("RailPanel").Width = stage.ActualWidth < 890 ? 155 : 236;
@@ -218,26 +217,35 @@ partial class Reader
         Btn("Wide").Background = mode == 1 ? Select : Brushes.Transparent;
         SurfaceTools();
     }
-    // Inspect a small detail without changing the spread, current zoom or reading position.
+    // Compute both rectangles in DIPs. Limit the source crop to the visible image bounds.
+    static (Rect Frame, Rect Sample) LensGeometry(Size screen, Size image, Point pointer, Point at, int size)
+    {
+        var preset = LensSizes[size];
+        const double zoom = 2.25, border = 4;
+        double width = Math.Min(image.Width * zoom + border, Math.Min(screen.Width * preset.Width, preset.MaxWidth));
+        double height = Math.Min(image.Height * zoom + border, Math.Min(screen.Height * preset.Height, preset.MaxHeight));
+        double u = (width - border) / zoom / image.Width;
+        double v = (height - border) / zoom / image.Height;
+        double Place(double center, double length, double limit) => Math.Max(0, Math.Min(limit - length, center - length / 2));
+        var frame = new Rect(Place(pointer.X, width, screen.Width), Place(pointer.Y, height, screen.Height), width, height);
+        var sample = new Rect(Place(at.X / image.Width, u, 1), Place(at.Y / image.Height, v, 1), u, v);
+        return (frame, sample);
+    }
+
     void Magnify()
     {
         var lens = Find<Border>("Lens");
-        if (picture.Source == null || !picture.IsMouseOver || atlasVisible || !picture.IsVisible || picture.ActualWidth < 1 || picture.ActualHeight < 1)
+        if (helpVisible || sidebar || stage.ActualWidth < 32 || stage.ActualHeight < 32 || picture.Source == null || !picture.IsMouseOver || atlasVisible || !picture.IsVisible || picture.ActualWidth < 1 || picture.ActualHeight < 1)
         {
             Show("Lens", false);
             return;
         }
         var at = Mouse.GetPosition(picture);
         var mouse = Mouse.GetPosition(stage);
-        double x = Math.Min(430, Math.Min(stage.ActualWidth * .44, picture.ActualWidth));
-        double y = Math.Min(235, Math.Min(stage.ActualHeight * .38, picture.ActualHeight));
-        double u = (x - 4) / 2.25 / picture.ActualWidth, v = (y - 4) / 2.25 / picture.ActualHeight;
-        var box = new Rect(Math.Max(0, Math.Min(1 - u, at.X / picture.ActualWidth - u / 2)),
-                         Math.Max(0, Math.Min(1 - v, at.Y / picture.ActualHeight - v / 2)), u, v);
-        lens.Width = x;
-        lens.Height = y;
-        lens.Margin = new Thickness(Math.Max(0, Math.Min(stage.ActualWidth - x, mouse.X - x / 2)),
-                                  Math.Max(0, Math.Min(stage.ActualHeight - y, mouse.Y - y / 2)), 0, 0);
+        var (frame, box) = LensGeometry(stage.RenderSize, picture.RenderSize, mouse, at, lensSize);
+        lens.Width = frame.Width;
+        lens.Height = frame.Height;
+        lens.Margin = new Thickness(frame.Left, frame.Top, 0, 0);
         lens.Background = new ImageBrush(picture.Source) { Viewbox = box, ViewboxUnits = BrushMappingMode.RelativeToBoundingBox, Stretch = Stretch.Fill };
         Show("Lens", true);
     }

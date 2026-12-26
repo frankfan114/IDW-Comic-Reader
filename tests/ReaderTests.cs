@@ -4,6 +4,8 @@ using System.Linq;
 using System.Reflection;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Input;
+using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Markup;
@@ -176,7 +178,7 @@ static class ReaderTests
             {
                 var w = (Window)XamlReader.Load(stream);
                 Check(w.FindName("Atlas") != null && w.FindName("PeerButton") != null, "XAML controls");
-                foreach (string name in new[] { "VerticalTree", "FamilyTree", "TransitMap" })
+                foreach (string name in new[] { "VerticalTree", "TransitMap" })
                     Check(w.FindName(name) != null, "diagram selector: " + name);
                 var accent = Alloy.Get("Ice");
                 foreach (bool light in new[] { false, true, false })
@@ -247,15 +249,19 @@ partial class Reader
         r.book = Book.Guided(null);
         r.part = -1;
         r.jump = r.Find<System.Windows.Controls.TextBox>("Jump");
+        Directory.CreateDirectory(temp);
+        File.WriteAllText(Path.Combine(temp, "diagram.txt"), "Family");
         r.SetupRoutes();
         r.SetupSurface();
         try
         {
+            if (r.diagram != Diagram.Vertical || MapNames.Length != 2 || window.FindName("FamilyTree") != null)
+                throw new Exception("Unsupported layout preference should fall back to the time tree");
             foreach (string row in new[] { "Top", "Edge", "Side", "Atlas" })
             {
-                for (int i = 0; i < 3; i++)
+                for (int i = 0; i < MapNames.Length; i++)
                 {
-                    var name = row == "Atlas" ? r.mapButtons[i] : row + MapNames[i];
+                    var name = row == "Atlas" ? MapButtons[i] : row + MapNames[i];
                     var button = r.Btn(name);
                     button.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
                     if ((int)r.diagram != i || r.chart == null || r.chart.Children.Count == 0)
@@ -283,12 +289,65 @@ partial class Reader
                 if (size.Width > 2000 && r.Find<FrameworkElement>("EdgeTools").Visibility != Visibility.Visible)
                     throw new Exception("Missing gutter controls");
             }
-            Console.WriteLine("Verified diagram buttons in four locations");
+            Console.WriteLine("Verified both diagram buttons in four locations");
+            void Verify(bool pass, string reason)
+            {
+                if (!pass) throw new Exception("Invalid control: " + reason);
+            }
+            bool Press(Key k, ModifierKeys mods = ModifierKeys.None, bool repeat = false, bool typing = false)
+                => r.HandleKey(k, mods, repeat, typing);
+            Verify(!Press(Key.F, typing: true) && !Press(Key.D9, typing: true) && !Press(Key.NumPad4, typing: true), "typing");
+            Verify(!Press(Key.F1) && !Press(Key.F2) && !Press(Key.F11) && !Press(Key.F, ModifierKeys.Control), "reserved keys");
+            Verify(Press(Key.F) && r.full && window.WindowStyle == WindowStyle.None, "fullscreen");
+            Verify(Press(Key.F, repeat: true) && r.full, "ignore repeat");
+            Verify(Press(Key.F) && !r.full, "leave fullscreen");
+            Verify(Press(Key.Enter, ModifierKeys.Control) && r.full && Press(Key.Escape) && !r.full, "fullscreen alternative");
+            Verify(Press(Key.D4) && r.atlasVisible && r.diagram == Diagram.Vertical, "time tree");
+            Verify(Press(Key.NumPad5) && r.diagram == Diagram.Transit, "route map");
+            Verify(Press(Key.F, ModifierKeys.Control) && !r.full, "search avoids fullscreen");
+            Verify(Press(Key.Escape) && !r.atlasVisible, "leave atlas");
+            Verify(Press(Key.D9) && r.helpVisible, "help");
+            foreach (var size in new[] { new Size(680, 460), new Size(1200, 820), new Size(940, 1260) })
+            {
+                root.Measure(size);
+                root.Arrange(new Rect(size));
+                root.UpdateLayout();
+                var card = r.Find<Border>("HelpCard");
+                var scroller = r.Find<ScrollViewer>("HelpScroll");
+                Verify(card.ActualWidth <= size.Width && card.ActualHeight <= size.Height && scroller.ViewportHeight > 0, "help bounds");
+            }
+            Verify(Press(Key.Escape) && !r.helpVisible, "close help");
+            Verify(r.lensSize == 2 && Press(Key.NumPad4, ModifierKeys.Control) && r.lensSize == 3, "lens preset");
+            Verify(File.ReadAllText(Path.Combine(temp, "lens.txt")) == "特大", "lens preference");
+            r.Btn("LensMenu").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            var choices = r.Find<System.Windows.Controls.Primitives.UniformGrid>("LensChoices");
+            Verify(r.helpVisible && choices.Children.Count == 4, "lens choices");
+            ((Button)choices.Children[0]).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Verify(!r.helpVisible && r.lensSize == 0, "lens click");
+            foreach (var size in new[] { new Size(680, 460), new Size(1920, 1080), new Size(3840, 2160), new Size(1080, 1920) })
+            {
+                var bounds = new Rect(size);
+                foreach (var corner in new[] { bounds.TopLeft, bounds.TopRight, bounds.BottomLeft, bounds.BottomRight })
+                {
+                    double prior = 0;
+                    for (int i = 0; i < LensSizes.Length; i++)
+                    {
+                        var lens = LensGeometry(size, size, corner, corner, i);
+                        Verify(bounds.Contains(lens.Frame) && lens.Frame.Width > prior, "lens bounds");
+                        Verify(new Rect(0, 0, 1, 1).Contains(lens.Sample), "lens source");
+                        Verify(Math.Abs((lens.Frame.Width - 4) / lens.Sample.Width / size.Width - 2.25) < 1e-6, "magnification");
+                        prior = lens.Frame.Width;
+                    }
+                }
+            }
+            r.timer.Stop();
+            Console.WriteLine("Verified number keys, fullscreen, help panel and 64 lens layouts");
         }
         finally
         {
             r.chromeTimer.Stop();
             File.Delete(Path.Combine(temp, "diagram.txt"));
+            File.Delete(Path.Combine(temp, "lens.txt"));
             if (Directory.Exists(temp))
                 Directory.Delete(temp);
         }

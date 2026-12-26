@@ -38,11 +38,10 @@ partial class Reader
 {
     enum Diagram
     {
-        Vertical, Family, Transit
+        Vertical, Transit
     }
     Diagram diagram;
-    readonly HashSet<string> folded = new HashSet<string>();
-    readonly string[] mapButtons = { "VerticalTree", "FamilyTree", "TransitMap" };
+    static readonly string[] MapButtons = { "VerticalTree", "TransitMap" };
     static readonly Brush Steel = Paint("Steel"), Deep = Paint("Frame"), Ink = Paint("FocusText"), Arctic = Paint("Strong");
     static readonly Brush[] Routes = { Paint("RouteBlue"), Paint("RouteRed"), Paint("RoutePurple"), Paint("RouteMint"), Paint("RouteAmber"), Paint("RouteIndigo"), Paint("RoutePink"), Paint("RouteLime"), Paint("RouteOrange"), Paint("RouteSky") };
     Canvas chart;
@@ -52,20 +51,12 @@ partial class Reader
 
     void SetupMaps()
     {
-        if (Enum.TryParse(Option("diagram.txt"), out Diagram preferred) && Enum.IsDefined(typeof(Diagram), preferred))
-            diagram = preferred;
-        for (int i = 0; i < mapButtons.Length; i++)
+        // The previous release could store a third layout. Unknown choices open the time tree.
+        diagram = Option("diagram.txt") == nameof(Diagram.Transit) ? Diagram.Transit : Diagram.Vertical;
+        for (int i = 0; i < MapButtons.Length; i++)
         {
-            int n = i;
-            On(mapButtons[i], () =>
-            {
-                diagram = (Diagram)n;
-                HighlightDiagrams();
-                folded.Clear();
-                locateAfter = true;
-                SaveOption("diagram.txt", diagram.ToString());
-                DrawAtlas();
-            });
+            var choice = (Diagram)i;
+            On(MapButtons[i], () => ChooseDiagram(choice));
         }
         var host = Find<ScrollViewer>("AtlasScroll");
         host.SizeChanged += (s, e) =>
@@ -203,9 +194,9 @@ partial class Reader
     void DrawMap(Guide guide, Issue current, Era selected, string query, double restore)
     {
         bool search = query.Length > 0;
-        for (int i = 0; i < 3; i++)
+        for (int i = 0; i < MapButtons.Length; i++)
         {
-            var button = Btn(mapButtons[i]);
+            var button = Btn(MapButtons[i]);
             bool active = (int)diagram == i;
             button.Background = active ? Select : Deep;
             button.Foreground = active ? Ice : White;
@@ -223,7 +214,7 @@ partial class Reader
         firstAvailable = rows.OrderBy(r => r.Review).SelectMany(r => r.Items).FirstOrDefault(i => i.Ready);
         Btn("ReadStage").IsEnabled = firstAvailable != null;
         Btn("ReadStage").Content = book.Count == 0 ? "等待书库" : peerMode ? "读同期故事 →" : "从此开始 →";
-        string[] help = { "从上往下读，分支表示同一时段的不同系列", "点阶段、时段或系列名称展开与收起", "每条线对应一个系列，虚线连接同一时段的换乘点" };
+        string[] help = { "从上往下读，分支表示同一时段的不同系列", "每条线对应一个系列，虚线连接同一时段的换乘点" };
         Txt("Legend").Text = help[(int)diagram] + "    ·    点击期号跳转    ·    灰色为本地未找到";
         if (rows.Count == 0)
         {
@@ -232,8 +223,6 @@ partial class Reader
         }
         else if (diagram == Diagram.Vertical)
             VerticalMap(rows, !search && !peerMode && laneFilter == "");
-        else if (diagram == Diagram.Family)
-            FamilyMap(rows, search ? "检索结果" : peerMode ? "同期系列" : selected.Name);
         else
             TransitChart(rows);
         if (restore >= 0)
@@ -312,65 +301,6 @@ partial class Reader
         chart.Height = y + 18;
     }
 
-    void ToggleBranch(string key)
-    {
-        var host = Find<ScrollViewer>("AtlasScroll");
-        if (!folded.Add(key))
-            folded.Remove(key);
-        DrawAtlas(host.VerticalOffset);
-    }
-    Button FoldButton(string key, string title, double width, Brush accent)
-    {
-        var b = Hub((folded.Contains(key) ? "＋ " : "− ") + title, width, accent, () => ToggleBranch(key));
-        b.ToolTip = title + "   ·   点击展开或收起";
-        return b;
-    }
-    void FamilyMap(List<MapBand> rows, string title)
-    {
-        double x1 = 12, w1 = Math.Min(158, mapWidth * .17), x2 = x1 + w1 + 30, w2 = Math.Min(187, mapWidth * .205);
-        double x3 = x2 + w2 + 30, w3 = Math.Min(170, mapWidth * .18), x4 = x3 + w3 + 26;
-        double y = 18;
-        var centers = new List<double>();
-        if (!folded.Contains("root"))
-            foreach (var band in rows)
-            {
-                var key = band.Title + band.Items[0].Id;
-                var leaves = new List<double>();
-                var top = y;
-                if (!folded.Contains(key))
-                    foreach (var group in band.Branches)
-                    {
-                        string leaf = key + group[0].Series;
-                        var color = Accent(group[0].Lane);
-                        double cy = y + 18, advance = 46;
-                        if (!folded.Contains(leaf))
-                        {
-                            var tile = GroupBox(group, mapWidth - x4 - 10, band.Review, color);
-                            cy = y + tile.DesiredSize.Height / 2;
-                            advance = tile.DesiredSize.Height + 12;
-                            Place(tile, x4, y);
-                            Link(x3 + w3, cy, x4, cy, color, true);
-                            Station(x4, cy, color);
-                        }
-                        Place(FoldButton(leaf, group[0].Series, w3, color), x3, cy - 16);
-                        leaves.Add(cy);
-                        y += advance;
-                    }
-                double mid = leaves.Count == 0 ? top + 18 : (leaves.First() + leaves.Last()) / 2;
-                if (leaves.Count == 0)
-                    y += 49;
-                foreach (double cy in leaves)
-                    Link(x2 + w2, mid, x3, cy, Steel, true);
-                Place(FoldButton(key, band.Title, w2, band.Review ? Dim : Arctic), x2, mid - 16);
-                centers.Add(mid);
-                y += 13;
-            }
-        var rootY = centers.Count == 0 ? 43 : (centers.First() + centers.Last()) / 2;
-        foreach (double cy in centers)
-            Link(x1 + w1, rootY, x2, cy, Ice, true);
-        Place(FoldButton("root", title, w1, Ice), x1, rootY - 16);
-        chart.Height = Math.Max(100, y + 10);
-    }
     void TransitChart(List<MapBand> rows)
     {
         var series = rows.SelectMany(b => b.Items).Select(i => i.Series).Distinct().ToList();

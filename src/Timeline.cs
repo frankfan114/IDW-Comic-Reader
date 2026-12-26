@@ -108,7 +108,6 @@ partial class Reader
         Bars(false);
         Show("Lens", false);
         building = true;
-        folded.Clear();
         era = stage;
         peerMode = peers && Current != null;
         laneFilter = "";
