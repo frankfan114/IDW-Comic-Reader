@@ -137,37 +137,42 @@ async function api(path, pin, signal) {
  if (!response.ok) throw new Error('read');
  return response;
 }
-// Reuse both in-flight and decoded pages. The window holds the displayed
-// spread, one behind it (if visited), and at most two pages ahead.
-const frames = new Map();
-function discard(n) {
- const entry = frames.get(n);
+// Keep only a few full-size scans decoded. A second, small window can cover
+// fast swipes in either direction without waiting on multi-megabyte originals.
+const frames = new Map(), previews = new Map();
+let travel = 1, upgradeTimer, queue = [], warming = 0;
+function discard(n, cache) {
+ const entry = cache.get(n);
  if (!entry) return;
- frames.delete(n);
+ cache.delete(n);
  entry.abort.abort();
  if (entry.url) URL.revokeObjectURL(entry.url);
 }
 function release() {
+ clearTimeout(upgradeTimer);
+ queue = [];
  pages.replaceChildren();
- for (const n of frames.keys()) discard(n);
+ for (const cache of [frames,previews]) for (const n of cache.keys()) discard(n,cache);
 }
-function loadPage(n) {
- const cached = frames.get(n);
+function loadPage(n,cache=frames) {
+ const cached = cache.get(n);
  if (cached) return cached.ready;
  const abort = new AbortController();
- const entry = {abort, url:null, ready:null};
- frames.set(n,entry);
+ const entry = {abort, url:null, ready:null, image:null};
+ cache.set(n,entry);
  entry.ready = (async () => {
   try {
-   const blob = await (await api('/page/'+n,null,abort.signal)).blob();
+   const path = cache === previews ? '/preview/' : '/page/';
+   const blob = await (await api(path+n,null,abort.signal)).blob();
    if (abort.signal.aborted) throw new Error('cancelled');
    const image = new Image();
    entry.url = URL.createObjectURL(blob);
    image.src = entry.url;
    await image.decode();
+   entry.image = image;
    return image;
   } catch(e) {
-   if (frames.get(n) === entry) discard(n);
+   if (cache.get(n) === entry) discard(n,cache);
    throw e;
   }
  })();
@@ -240,44 +245,84 @@ function target(dir) {
  if (!other) return -1;
  return dir > 0 ? other.start : other.end - (other.end-other.start)%step;
 }
-function ahead() {
+function nearby(dir,count) {
  const result = [];
- let section = chapter, next = page+width;
- while (result.length < 2) {
-  if (next > section.end) {
-   section = neighbor(section,1);
+ let section = chapter, n = dir > 0 ? page+width : page-1;
+ while (result.length < count) {
+  if (n > section.end || n < section.start) {
+   section = neighbor(section,dir);
    if (!section) break;
-   next = section.start;
+   n = dir > 0 ? section.start : section.end;
   }
-  result.push(next++);
+  result.push(n);
+  n += dir;
  }
  return result;
 }
-function trim() {
- const keep = new Set(ahead());
- for (let n = page; n < page+width; n++) keep.add(n);
- const prior = target(-1);
- if (prior >= 0) {
-  keep.add(prior);
-  if (spread && parts.some(s => s.start <= prior && prior < s.end)) keep.add(prior+1);
+function pump() {
+ while (book && !document.hidden && warming < 2 && queue.length) {
+  const n = queue.shift();
+  if (previews.has(n)) continue;
+  warming++;
+  loadPage(n,previews).catch(() => {}).finally(() => { warming--; pump(); });
  }
- for (const n of frames.keys()) if (!keep.has(n)) discard(n);
 }
-async function preload() {
- if (!book || document.hidden || pages.getAttribute('aria-busy') === 'true') return;
- const id = gen;
- trim();
- // Fetch the nearest page first so the second one does not compete with it.
- for (const n of ahead()) {
-  if (id !== gen || document.hidden || !ahead().includes(n)) return;
-  try { await loadPage(n); }
-  catch { return; } // Retry only if the reader actually turns to this page.
+function plan() {
+ const current = Array.from({length:width},(_,i) => page+i);
+ const ahead = nearby(travel,8), behind = nearby(-travel,5);
+ // Keep the immediately preceding pages when the reader reverses direction.
+ queue = [...ahead.slice(0,4), ...behind.slice(0,2), ...ahead.slice(4), ...behind.slice(2)];
+ const small = new Set([...current,...queue]);
+ const full = new Set([...current,...ahead.slice(0,2),...behind.slice(0,spread ? 2 : 1)]);
+ for (const n of previews.keys()) if (!small.has(n)) discard(n,previews);
+ for (const n of frames.keys()) if (!full.has(n)) discard(n,frames);
+ return current;
+}
+function paint(images,retainScroll) {
+ images.forEach((image,i) => image.alt = chapter.title+' · 第 '+(page-chapter.start+i+1)+' 页');
+ const offset = retainScroll ? pages.scrollTop : 0;
+ pages.classList.toggle('fit',fit || spread);
+ pages.classList.toggle('double',width === 2);
+ pages.replaceChildren(...images);
+ pages.scrollTop = offset;
+}
+async function sharpen(id,current) {
+ if (id !== gen || document.hidden) return;
+ try {
+  const images = await Promise.all(current.map(n => loadPage(n)));
+  if (id !== gen) return;
+  if (images.some((img,i) => img !== pages.children[i])) paint(images,true);
+  for (const n of nearby(travel,2)) {
+   if (id !== gen || document.hidden) return;
+   await loadPage(n);
+  }
+ } catch(e) {
+  if (id === gen && e.message === 'auth') failed(e);
  }
+}
+function preload() {
+ if (!book || document.hidden || pages.getAttribute('aria-busy') === 'true') return;
+ const current = plan(), id = gen;
+ pump();
+ clearTimeout(upgradeTimer);
+ // Rapid turns use the small scans. Start full quality after the gesture settles.
+ upgradeTimer = setTimeout(() => sharpen(id,current),220);
 }
 document.addEventListener('visibilitychange',() => { if (!document.hidden) preload(); });
+async function firstImage(n) {
+ const full = frames.get(n);
+ if (full?.image) return full.image;
+ try { return await loadPage(n,previews); }
+ catch(e) {
+  if (e.message !== 'read') throw e;
+  return loadPage(n);
+ }
+}
 async function show(n) {
  if (!book || n < 0 || n >= book.count) return;
  const id = ++gen;
+ clearTimeout(upgradeTimer);
+ if (chapter && n !== page) travel = n === target(-1) ? -1 : 1;
  page = n;
  chapter = parts.find(s => n >= s.start && n <= s.end);
  width = spread && n < chapter.end ? 2 : 1;
@@ -291,16 +336,11 @@ async function show(n) {
  $('spread').textContent = spread ? '单页' : '双页';
  $('problem').hidden = true;
  pages.setAttribute('aria-busy','true');
- trim();
+ const current = plan();
  try {
-  const images = await Promise.all(Array.from({length:width},(_,i) => loadPage(n+i)));
+  const images = await Promise.all(current.map(firstImage));
   if (id !== gen) return;
-  images.forEach((image,i) => image.alt = chapter.title+' · 第 '+(n-chapter.start+i+1)+' 页');
-  // Swap only when the whole spread is ready. A slow request never clears the screen.
-  pages.classList.toggle('fit',fit || spread);
-  pages.classList.toggle('double',width === 2);
-  pages.replaceChildren(...images);
-  pages.scrollTop = 0;
+  paint(images,false);
   store('localStorage',key,n);
  } catch(e) {
   if (id === gen) failed(e);

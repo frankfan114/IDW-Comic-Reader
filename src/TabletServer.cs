@@ -215,11 +215,12 @@ sealed class TabletServer : IDisposable
                 }
                 if (!headers.TryGetValue("Authorization", out var auth) || auth != "Bearer " + token)
                 { Reply(stream, "401 Unauthorized"); return; }
+                bool preview = path.StartsWith("/preview/", StringComparison.Ordinal);
                 if (path == "/book") Reply(stream, "200 OK", "application/json; charset=utf-8", catalog);
                 else if (path == "/position")
                     Reply(stream, "200 OK", "application/json", Encoding.ASCII.GetBytes(position().ToString(CultureInfo.InvariantCulture)));
-                else if (path.StartsWith("/page/", StringComparison.Ordinal) &&
-                    int.TryParse(path.Substring(6), NumberStyles.None, CultureInfo.InvariantCulture, out int page) &&
+                else if ((preview || path.StartsWith("/page/", StringComparison.Ordinal)) &&
+                    int.TryParse(path.Substring(preview ? 9 : 6), NumberStyles.None, CultureInfo.InvariantCulture, out int page) &&
                     page >= 0 && page < pages.Length)
                 {
                     if (!renders.Wait(3000)) { Reply(stream, "503 Busy"); return; }
@@ -227,11 +228,11 @@ sealed class TabletServer : IDisposable
                     try
                     {
                         if (stopped) return;
-                        image = TabletJpeg.Read(pages[page]);
+                        image = preview ? null : TabletJpeg.Read(pages[page]);
                         if (image == null)
                         {
-                            var jpeg = new JpegBitmapEncoder { QualityLevel = 93 };
-                            jpeg.Frames.Add(BitmapFrame.Create(pages[page].Load()));
+                            var jpeg = new JpegBitmapEncoder { QualityLevel = preview ? 78 : 93 };
+                            jpeg.Frames.Add(BitmapFrame.Create(pages[page].Load(preview ? 768 : 0)));
                             using (var data = new MemoryStream()) { jpeg.Save(data); image = data.ToArray(); }
                         }
                     }

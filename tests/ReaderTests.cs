@@ -63,20 +63,25 @@ static class ReaderTests
             Check(html.Contains("平板") && !html.Contains(server.Pin) && !html.Contains(book.Location), "public pairing page");
             Get("book", 401);
             Get("page/0", 401, "invalid");
+            Get("preview/0", 401);
             Get("pair", 401, pin: "wrong");
             var token = Text(Get("pair", 200, pin: server.Pin));
             Check(server.QrUrl == server.Url + "#" + token && token.Length == 22 && !html.Contains(token), "QR and manual access");
             Check(PairingQr.Draw(server.QrUrl).PixelWidth == 37, "offline QR");
             Get("book", 403, token, origin: "http://example.invalid");
+            Get("preview/0", 403, token, origin: "http://example.invalid");
             string catalog = Text(Get("book", 200, token));
             Check(catalog.Contains(book.Parts[0].Title) && !catalog.Contains("IDWComicReader-Test-") &&
                   !catalog.Contains("archive.cbz") && !catalog.Contains("1.png"), "no source paths");
             pos = 1;
             Check(Text(Get("position", 200, token)) == "1", "read current PC position");
-            foreach (var path in new[] { "page/-1", "page/6", "page/test.jpg", "page/0?file=1", "library.xml" })
+            foreach (var path in new[] { "preview/-1", "preview/6", "preview/0?file=1", "page/-1", "page/6", "page/test.jpg", "page/0?file=1", "library.xml" })
                 Get(path, 404, token);
             foreach (int index in new[] { 0, 4 })
             {
+                var preview = Get("preview/" + index, 200, token);
+                using (var stream = new MemoryStream(preview))
+                    Check(PageRef.Decode(stream, 0).PixelWidth == 768, "fast preview of image or archive");
                 var bytes = Get("page/" + index, 200, token);
                 using (var stream = new MemoryStream(bytes))
                     Check(bytes[0] == 255 && bytes[1] == 216 && PageRef.Decode(stream, 0).PixelWidth == 1, "tablet JPEG from image or archive");
@@ -207,6 +212,8 @@ static class ReaderTests
             foreach (int page in new[] { b.Pages.FindIndex(p => p.PdfIndex >= 0), b.Pages.FindIndex(p => p.PdfIndex < 0) })
             {
                 if (page < 0) continue;
+                using (var preview = new MemoryStream(client.DownloadData(server.Url + "preview/" + page)))
+                    Check(PageRef.Decode(preview, 0).PixelWidth == 768, "tablet preview size");
                 using (var data = new MemoryStream(client.DownloadData(server.Url + "page/" + page)))
                     Check(PageRef.Decode(data, 80).PixelWidth > 0, "tablet local page");
                 Console.WriteLine("Verified tablet render from " + (b.Pages[page].PdfIndex >= 0 ? "PDF" : "image"));
