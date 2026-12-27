@@ -14,8 +14,8 @@ if ($Format) {
     & dotnet format whitespace $root --folder --exclude bin obj --verbosity quiet
     if ($LASTEXITCODE) { throw 'Format failed' }
 }
-$refs = @('mscorlib','System','System.Core','System.Xml','System.Xml.Linq','System.Xaml','System.Windows.Forms','System.Drawing','System.IO.Compression','System.IO.Compression.FileSystem','WPF\PresentationFramework','WPF\PresentationCore','WPF\WindowsBase','System.Runtime','System.Runtime.InteropServices.WindowsRuntime')
-$flags = @('/nologo','/noconfig','/nostdlib+','/platform:x64','/optimize+','/debug-','/deterministic+','/langversion:10','/codepage:65001','/warn:4',"/resource:$src\Reader.xaml,View.xaml","/resource:$root\guides\default.xml,DefaultOrder.xml")
+$refs = @('mscorlib','System','System.Core','System.Xml','System.Xml.Linq','System.Xaml','System.Web.Extensions','System.Windows.Forms','System.Drawing','System.IO.Compression','System.IO.Compression.FileSystem','WPF\PresentationFramework','WPF\PresentationCore','WPF\WindowsBase','System.Runtime','System.Runtime.InteropServices.WindowsRuntime')
+$flags = @('/nologo','/noconfig','/nostdlib+','/platform:x64','/optimize+','/debug-','/deterministic+','/langversion:10','/codepage:65001','/warn:4',"/resource:$src\Reader.xaml,View.xaml","/resource:$src\Tablet.html,Tablet.html","/resource:$root\guides\default.xml,DefaultOrder.xml")
 foreach ($ref in $refs) { $flags += "/reference:$framework\$ref.dll" }
 foreach ($ref in @('Foundation','Storage','Data','System','Graphics')) { $flags += "/reference:$winmd\Windows.$ref.winmd" }
 $sources = @(Get-ChildItem -LiteralPath $src -Filter '*.cs' -File | Sort-Object Name | ForEach-Object { $_.FullName })

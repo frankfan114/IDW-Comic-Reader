@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>IDW漫画阅读器</title>
+<link rel="icon" href="data:,">
+<style>
+:root{--base:#e2e9f0;--panel:#f7fbff;--ink:#142a40;--muted:#506982;--rule:#c3d1de;--chip:#e3f1fc;--blue:#006398;--on:#fff;--red:#c72942;--shadow:#162a4230;--line:#7890a126}
+@media(prefers-color-scheme:dark){
+ :root{--base:#090e15;--panel:#141f2b;--ink:#e7f2ff;--muted:#9bb1c6;--rule:#34465b;--chip:#203447;--blue:#6bdcff;--on:#052132;--red:#ff657b;--shadow:#01050a80;--line:#85aaca13}
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+body{margin:0;color:var(--ink);background:var(--base);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif;overflow:hidden}
+button,input{font:inherit;color:inherit;border-radius:9px;min-height:44px;border:1px solid transparent}
+button{cursor:pointer;background:transparent;padding:0 14px;font-weight:600;touch-action:manipulation;white-space:nowrap}
+button:active,button.selected{background:var(--chip);color:var(--blue)}
+button:disabled{opacity:.35}
+input{padding:9px 12px;background:var(--base);border-color:var(--rule);min-width:0}
+:focus-visible{outline:2px solid var(--blue)}
+.primary{background:var(--blue);color:var(--on)}
+.pill{color:var(--blue);background:var(--chip)}
+#pair,#app{height:100vh;height:100dvh;position:relative}
+#pair{overflow:auto;display:grid;place-items:center;padding:24px 16px;background:linear-gradient(120deg,var(--line),transparent 60%),repeating-linear-gradient(135deg,transparent 0 32px,var(--line) 33px,transparent 34px 68px)}
+form{width:min(100%,410px);border-radius:16px;border:1px solid var(--rule);padding:30px;background:var(--panel);box-shadow:0 18px 58px var(--shadow);border-top:4px solid var(--blue)}
+.brand{display:flex;align-items:center;gap:10px;font-weight:750;color:var(--ink);font-size:19px}
+.brand svg{width:32px}
+h1{font-size:26px;margin:24px 0 6px}
+p{margin:0 0 20px;color:var(--muted);font-size:15px}
+form button,form input{width:100%;margin-top:10px;min-height:50px}
+form input{font:600 24px/1.5 ui-monospace,monospace;letter-spacing:5px;text-align:center}
+#message{margin:12px 0 0;color:var(--red)}
+#app{display:flex;flex-direction:column}
+header,footer{display:flex;align-items:center;gap:6px;padding:7px max(10px,env(safe-area-inset-right)) 7px max(10px,env(safe-area-inset-left));background:var(--panel);flex:none}
+header{border-bottom:1px solid var(--rule);padding-top:max(7px,env(safe-area-inset-top))}
+footer{border-top:1px solid var(--rule);padding-bottom:max(7px,env(safe-area-inset-bottom))}
+#title{flex:1;min-width:0;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;font-size:16px;margin:0 5px}
+#pages{flex:1;display:flex;min-height:0;position:relative;overflow:auto;overscroll-behavior:contain;touch-action:pan-y pinch-zoom;-webkit-user-select:none;user-select:none}
+#pages img{display:block;width:100%;height:auto;align-self:flex-start;flex:none;pointer-events:none;margin:auto 0}
+#pages.fit img{object-fit:contain;width:100%;height:100%}
+#pages.double img{width:50%;object-position:right center}
+#pages.double img+img{object-position:left center}
+#app.clean header,#app.clean footer{display:none}
+#progress{flex:1;accent-color:var(--blue);min-width:36px;margin:0 4px;padding:0;background:none}
+#counter{font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+#problem{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:var(--panel);border:1px solid var(--rule);padding:20px;border-radius:12px;text-align:center;max-width:90%;width:340px;box-shadow:0 8px 40px var(--shadow)}
+#problem button{margin-top:16px}
+#shade{position:fixed;inset:0;background:#03091299;z-index:2}
+aside{display:flex;flex-direction:column;width:min(440px,100%);height:100%;background:var(--panel);padding-top:env(safe-area-inset-top);padding-left:env(safe-area-inset-left);box-shadow:12px 0 42px var(--shadow)}
+.row{display:flex;align-items:center;gap:5px;padding:8px 13px}
+.row b{flex:1}
+#search{width:calc(100% - 28px);margin:0 14px}
+.tabs button{flex:1;font-size:15px;padding:0 6px}
+#list{overflow:auto;overscroll-behavior:contain;flex:1;border-block:1px solid var(--rule);padding:6px 10px}
+#list button{display:block;width:100%;text-align:left;height:auto;padding:10px 12px;white-space:normal;overflow-wrap:anywhere}
+#list small{display:block;color:var(--muted);font-weight:400;margin-top:3px;font-size:13px}
+#list h3{padding:5px 12px;font-size:14px;color:var(--blue);margin:8px 0 2px}
+#list p{padding:20px 8px;text-align:center}
+#tools{padding-bottom:max(9px,env(safe-area-inset-bottom));justify-content:space-between}
+#tools button{padding:0 9px;font-size:14px;color:var(--blue)}
+#tools #leave{color:var(--red)}
+#hint{position:absolute;left:50%;bottom:max(75px,env(safe-area-inset-bottom));transform:translateX(-50%);width:max-content;max-width:93%;font-size:14px;border-radius:11px;padding:10px 16px;background:var(--panel);color:var(--ink);box-shadow:0 4px 24px var(--shadow);border:1px solid var(--rule);pointer-events:none}
+dialog{background:var(--panel);color:var(--ink);padding:22px;border-radius:13px;border:1px solid var(--rule);max-width:min(93%,390px)}
+dialog::backdrop{background:#03091299}
+dialog h2{font-size:19px;margin:0 0 8px}
+dialog .row{justify-content:flex-end;padding:0}
+@media(max-width:600px){header,footer{gap:2px}button{font-size:14px;padding:0 9px}#title{font-size:14px}#counter{font-size:12px}#progress{margin:0 3px}#hint{font-size:13px}}
+</style>
+</head>
+<body>
+<div id="pair">
+ <form id="login">
+  <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="var(--red)" d="M0 2L14 7V30L4 22Z"/><path fill="var(--blue)" d="M18 7L32 2L28 22L18 30Z"/><path fill="var(--panel)" d="M21 9L26 7L24 16L23 14L21 17Z"/></svg>IDW漫画阅读器</div>
+  <h1>连接电脑书库</h1>
+  <p>在电脑上打开「平板阅读」，输入窗口中的八位配对码，或直接扫描二维码。</p>
+  <label for="pin">配对码</label>
+  <input id="pin" inputmode="numeric" pattern="[0-9]{8}" autocomplete="off" maxlength="8" required placeholder="00000000">
+  <button class="primary" id="connect" type="submit">开始阅读</button>
+  <p id="message" role="status"></p>
+ </form>
+</div>
+<div id="app" hidden>
+ <header>
+  <button id="menu" class="pill">☰ 目录</button>
+  <strong id="title"></strong>
+  <button id="spread">双页</button>
+  <button id="scale" class="pill">整页</button>
+ </header>
+ <main id="pages" aria-label="漫画页面"></main>
+ <footer>
+  <button id="prev" class="pill">‹ 上一页</button>
+  <input type="range" step="1" id="progress" aria-label="本章页码" min="1" value="1">
+  <span id="counter"></span>
+  <button id="next" class="primary">下一页 ›</button>
+ </footer>
+ <div id="hint" hidden role="status"></div>
+ <div id="problem" hidden role="alert"><div id="error"></div><button id="retry" class="pill">重试</button></div>
+ <div id="shade" hidden>
+  <aside aria-label="书库目录">
+   <div class="row"><b>阅读目录</b><button id="close">关闭 ×</button></div>
+   <input type="search" id="search" placeholder="搜索期号、系列或阶段" aria-label="搜索目录">
+   <div class="row tabs">
+    <button id="all">全部</button><button id="series">同系列</button><button id="peers">同期故事</button>
+   </div>
+   <div id="list"></div>
+   <div id="tools" class="row"><button id="pc">接着电脑读</button><button id="route">按指南连读</button><button id="leave">断开</button></div>
+  </aside>
+ </div>
+ <dialog id="jump">
+  <h2>要回到跳转前的位置吗？</h2><p id="origin"></p>
+  <div class="row"><button id="undo" class="pill">返回原页</button><button id="keep" class="primary">留在这里</button></div>
+ </dialog>
+</div>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const pages = $('pages'), app = $('app'), bar = $('progress');
+const read = (kind,key) => { try { return window[kind].getItem(key); } catch { return null; } };
+const store = (kind,key,value) => { try { window[kind].setItem(key,value); } catch {} };
+let token = location.hash.slice(1) || read('sessionStorage','idw.session') || '';
+if (location.hash) history.replaceState(null,'','/');
+let book, parts, chapter, page, width = 1, gen = 0, undoPage, hintTimer, tab, follow, key;
+let fit = false, spread = false, urls = [], controller, start;
+const serial = (a,b) => a.serial - b.serial || a.start - b.start;
+const same = section => parts.filter(s => s.series === section.series).sort(serial);
+
+async function api(path, pin, signal) {
+ const response = await fetch(path, {cache:'no-store',signal,
+  headers:pin ? {'X-Pair-Code':pin} : {Authorization:'Bearer '+token}});
+ if (response.status === 401) throw new Error('auth');
+ if (response.status === 429) throw new Error('limit');
+ if (!response.ok) throw new Error('read');
+ return response;
+}
+function release() {
+ for (const url of urls) URL.revokeObjectURL(url);
+ urls = [];
+ pages.replaceChildren();
+}
+function disconnect(note) {
+ gen++;
+ if (controller) controller.abort();
+ release();
+ clearTimeout(hintTimer);
+ if ($('jump').open) $('jump').close();
+ $('hint').hidden = $('shade').hidden = app.hidden = true;
+ app.classList.remove('clean');
+ book = parts = chapter = null;
+ token = '';
+ store('sessionStorage','idw.session','');
+ $('list').replaceChildren();
+ $('title').textContent = $('origin').textContent = $('search').value = '';
+ $('pair').hidden = false;
+ $('message').textContent = note;
+}
+function failed(e) {
+ if (e.message === 'auth') return disconnect('配对码无效或共享已重启。请重新扫码或输入新码。');
+ const msg = e.message === 'limit' ? '尝试次数过多，请一分钟后再试。' :
+  e.message === 'read' ? '这一页暂时无法读取，请重试或翻页。' : '无法连接电脑。请检查 Wi-Fi，并确认电脑保持唤醒且共享已开启。';
+ if (app.hidden) $('message').textContent = msg;
+ else { app.classList.remove('clean'); $('error').textContent = msg; $('problem').hidden = false; }
+}
+async function connect(pin) {
+ $('connect').disabled = true;
+ $('message').textContent = '正在连接…';
+ try {
+  if (pin) token = await (await api('/pair',pin)).text();
+  const data = await (await api('/book')).json();
+  const pc = await (await api('/position')).json();
+  book = data;
+  parts = data.parts;
+  key = 'idw.progress.'+book.id;
+  const last = Number.parseInt(read('localStorage',key),10);
+  const resume = last >= 0 && last < data.count;
+  follow = read('localStorage',key+'.route') === 'series' && !!parts[0].series;
+  store('sessionStorage','idw.session',token);
+  $('pair').hidden = true;
+  app.hidden = false;
+  $('series').hidden = $('peers').hidden = $('route').hidden = !parts[0].series;
+  $('route').textContent = follow ? '同系列连读' : '按指南连读';
+  show(resume ? last : pc);
+  hint((resume ? '已恢复平板进度' : '已接上电脑进度')+' · 左右滑动翻页，轻点收起工具栏');
+ } catch(e) { failed(e); }
+ finally { $('connect').disabled = false; }
+}
+function hint(text) {
+ clearTimeout(hintTimer);
+ $('hint').hidden = false;
+ $('hint').textContent = text;
+ hintTimer = setTimeout(() => $('hint').hidden = true,3200);
+}
+function label(n) {
+ const i = n - chapter.start + 1;
+ return i + (width === 2 && n === page ? '–'+(i+1) : '') + ' / ' + bar.max;
+}
+function neighbor(dir) {
+ const list = follow ? same(chapter) : parts;
+ return list[list.indexOf(chapter) + dir];
+}
+function target(dir) {
+ if (dir > 0 && page+width <= chapter.end) return page+width;
+ const step = spread ? 2 : 1;
+ if (dir < 0 && page > chapter.start) return Math.max(chapter.start,page-step);
+ const other = neighbor(dir);
+ if (!other) return -1;
+ return dir > 0 ? other.start : other.end - (other.end-other.start)%step;
+}
+async function show(n) {
+ if (!book || n < 0 || n >= book.count) return;
+ const id = ++gen;
+ if (controller) controller.abort();
+ controller = new AbortController();
+ const signal = controller.signal;
+ page = n;
+ chapter = parts.find(s => n >= s.start && n <= s.end);
+ width = spread && n < chapter.end ? 2 : 1;
+ bar.max = chapter.end-chapter.start+1;
+ bar.value = n-chapter.start+1;
+ $('counter').textContent = label(n);
+ $('title').textContent = chapter.title;
+ $('prev').disabled = target(-1) < 0;
+ $('next').disabled = target(1) < 0;
+ $('scale').textContent = fit || spread ? '适宽' : '整页';
+ $('spread').textContent = spread ? '单页' : '双页';
+ $('problem').hidden = true;
+ pages.classList.toggle('fit',fit || spread);
+ pages.classList.toggle('double',width === 2);
+ pages.setAttribute('aria-busy','true');
+ release();
+ const pending = [];
+ try {
+  const blobs = await Promise.all(Array.from({length:width},async (_,i) =>
+   (await api('/page/'+(n+i),null,signal)).blob()));
+  if (id !== gen) return;
+  const images = blobs.map((blob,i) => {
+   const image = new Image(), url = URL.createObjectURL(blob);
+   pending.push(url);
+   image.alt = chapter.title+' · 第 '+(n-chapter.start+i+1)+' 页';
+   image.src = url;
+   return image;
+  });
+  await Promise.all(images.map(image => image.decode()));
+  if (id !== gen) return;
+  urls = pending.splice(0);
+  pages.replaceChildren(...images);
+  pages.scrollTop = 0;
+  store('localStorage',key,n);
+ } catch(e) { if (id === gen) failed(e); }
+ finally {
+  pending.forEach(url => URL.revokeObjectURL(url));
+  if (id === gen) pages.setAttribute('aria-busy','false');
+ }
+}
+function jump(n) {
+ $('shade').hidden = true;
+ const dest = parts.find(s => n >= s.start && n <= s.end);
+ if (!dest || n === page) return;
+ const order = chapter.series && dest.series === chapter.series ? same(chapter) : parts;
+ const far = Math.abs(order.indexOf(dest)-order.indexOf(chapter)) >= 2;
+ undoPage = page;
+ $('origin').textContent = chapter.title+' · 第 '+(page-chapter.start+1)+' 页';
+ show(n);
+ if (far && $('jump').showModal) $('jump').showModal();
+}
+function list(kind,locate) {
+ tab = kind;
+ const q = $('search').value.trim().toLowerCase();
+ const rows = kind === 'series' ? same(chapter) : kind === 'peers' ?
+  parts.filter(s => s.series !== chapter.series && s.era === chapter.era && s.moment === chapter.moment) : parts;
+ for (const k of ['all','series','peers']) $(k).classList.toggle('selected',kind === k);
+ const fragment = document.createDocumentFragment();
+ let era, selected;
+ for (const s of rows) {
+  if (![s.title,s.era,s.moment,s.lane].join(' ').toLowerCase().includes(q)) continue;
+  if (s.era && era !== s.era) {
+   const h = document.createElement('h3');
+   h.textContent = era = s.era;
+   fragment.append(h);
+  }
+  const b = document.createElement('button'), note = document.createElement('small');
+  if (s === chapter) { b.className = 'selected'; selected = b; }
+  b.textContent = s.title;
+  note.textContent = [s.lane,s.moment,(s.end-s.start+1)+' 页'].filter(Boolean).join(' · ');
+  b.append(note);
+  b.onclick = () => jump(s.start);
+  fragment.append(b);
+ }
+ if (!fragment.childElementCount) {
+  const empty = document.createElement('p');
+  empty.textContent = kind === 'peers' && !q ? '这一时段没有其他可读系列。' : '未找到匹配章节。';
+  fragment.append(empty);
+ }
+ $('list').replaceChildren(fragment);
+ $('list').scrollTop = 0;
+ if (selected && locate) selected.scrollIntoView({block:'center'});
+}
+$('login').onsubmit = e => { e.preventDefault(); const pin = $('pin').value; $('pin').value = ''; connect(pin); };
+$('leave').onclick = () => disconnect('已断开，电脑端仍可管理共享。');
+$('menu').onclick = () => { $('shade').hidden = false; $('search').value = ''; list('all',true); };
+$('shade').onclick = e => { if (e.target === $('shade')) $('shade').hidden = true; };
+$('close').onclick = () => $('shade').hidden = true;
+$('search').oninput = () => list(tab,false);
+for (const type of ['all','series','peers']) $(type).onclick = () => { $('search').value = ''; list(type,true); };
+$('route').onclick = () => {
+ follow = !follow;
+ store('localStorage',key+'.route',follow ? 'series' : 'order');
+ $('route').textContent = follow ? '同系列连读' : '按指南连读';
+ $('prev').disabled = target(-1) < 0;
+ $('next').disabled = target(1) < 0;
+ $('shade').hidden = true;
+ hint('已切换为'+$('route').textContent);
+};
+$('pc').onclick = async () => {
+ const id = gen;
+ $('shade').hidden = true;
+ try { const n = await (await api('/position')).json(); if (id === gen) jump(n); }
+ catch(e) { if (id === gen) failed(e); }
+};
+$('keep').onclick = () => $('jump').close();
+$('undo').onclick = () => { $('jump').close(); show(undoPage); };
+$('prev').onclick = () => show(target(-1));
+$('next').onclick = () => show(target(1));
+$('retry').onclick = () => show(page);
+$('scale').onclick = () => { fit = !(spread || fit); spread = false; show(page); };
+$('spread').onclick = () => { spread = !spread; show(page); };
+bar.oninput = () => $('counter').textContent = label(chapter.start + Number(bar.value) - 1);
+bar.onchange = () => show(chapter.start + Number(bar.value) - 1);
+pages.addEventListener('touchstart',e => {
+ start = e.touches.length === 1 ? e.touches[0] : null;
+},{passive:true});
+pages.addEventListener('touchcancel',() => start = null);
+pages.addEventListener('touchend',e => {
+ if (!start || e.touches.length) return;
+ const dx = e.changedTouches[0].clientX-start.clientX, dy = e.changedTouches[0].clientY-start.clientY;
+ start = null;
+ if (window.visualViewport && window.visualViewport.scale > 1.02) return;
+ if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy)*1.7) show(target(dx < 0 ? 1 : -1));
+},{passive:true});
+pages.onclick = () => { app.classList.toggle('clean'); $('hint').hidden = true; };
+document.addEventListener('keydown',e => {
+ if (app.hidden || e.altKey || e.ctrlKey || e.metaKey || $('jump').open) return;
+ if (!$('shade').hidden) { if (e.key === 'Escape') $('shade').hidden = true; return; }
+ if (e.target === bar) return;
+ const k = e.key.toLowerCase();
+ const dir = k === 'arrowright' || k === 'd' ? 1 : k === 'arrowleft' || k === 'a' ? -1 : 0;
+ if (dir) { e.preventDefault(); if (!e.repeat) show(target(dir)); }
+});
+if (token) connect();
+</script>
+</body>
+</html>

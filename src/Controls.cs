@@ -268,6 +268,15 @@ partial class Reader
     bool HandleKey(Key k, ModifierKeys mods, bool repeat, bool typing)
     {
         bool plain = mods == ModifierKeys.None, ctrl = mods == ModifierKeys.Control;
+        if (tabletVisible)
+        {
+            if (plain && k == Key.Escape && !repeat && !Adapters.IsDropDownOpen)
+            {
+                CloseTablet();
+                return true;
+            }
+            return false;
+        }
         if (pendingJump.HasValue)
         {
             if (!repeat && ctrl && k == Key.Z) ResolveJump(true);

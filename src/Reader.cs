@@ -117,13 +117,13 @@ partial class Reader
         // Some input methods send a text packet instead of a letter key.
         w.PreviewTextInput += (sender, e) =>
         {
-            if (pendingJump.HasValue || Keyboard.FocusedElement is TextBox || Keyboard.Modifiers != ModifierKeys.None)
+            if (tabletVisible || pendingJump.HasValue || Keyboard.FocusedElement is TextBox || Keyboard.Modifiers != ModifierKeys.None)
                 return;
             string text = e.Text.ToUpperInvariant();
             if (text.Length == 1 && "FWASDROPXTMCGHQE".Contains(text) && !helpVisible)
                 e.Handled = HandleKey((Key)Enum.Parse(typeof(Key), text), ModifierKeys.None, false, false);
         };
-        w.Drop += (s, e) => { if (pendingJump.HasValue) return; var a = e.Data.GetData(DataFormats.FileDrop) as string[]; if (a != null && a.Length > 0) Open(a[0]); };
+        w.Drop += (s, e) => { if (tabletVisible || pendingJump.HasValue) return; var a = e.Data.GetData(DataFormats.FileDrop) as string[]; if (a != null && a.Length > 0) Open(a[0]); };
         w.DragOver += (s, e) => { e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None; e.Handled = true; };
         On("Pair", TogglePair);
         On("Archive", PickZip);
@@ -153,6 +153,12 @@ partial class Reader
         SetupPageMouse();
         SetupRoutes();
         SetupSurface();
+        SetupTablet();
+        if (args.Length > 0 && args[0].StartsWith("--tablet=", StringComparison.Ordinal))
+        {
+            shareOnce = args[0].Substring("--tablet=".Length);
+            args = args.Skip(1).ToArray();
+        }
         w.Loaded += (s, e) => Start(args);
     }
     void Say(string text)
@@ -197,6 +203,7 @@ partial class Reader
         {
             var b = await Task.Run(load);
             Save();
+            StopTablet();
             book = b;
             previous.Clear();
             trail.Clear();
@@ -231,6 +238,12 @@ partial class Reader
             mode = dual ? 0 : 1;
             otherMode = dual ? 1 : 0;
             Go(b.First >= 0 ? b.First : last);
+            if (shareOnce != null)
+            {
+                OpenTablet();
+                var selected = Adapters.Items.Cast<TabletNetwork>().FirstOrDefault(n => n.Address.ToString() == shareOnce);
+                if (selected != null) { Adapters.SelectedItem = selected; EnableTablet(); }
+            }
             Say(dual ? "双页适屏   ·   P 切到单页" : "单页适宽   ·   R 看整页   ·   P 切到双页");
             try
             {
@@ -240,7 +253,7 @@ partial class Reader
             catch { }
         }
         catch (Exception ex) { Say(ex.Message); if (book == null) Txt("Problem").Text = "拖入漫画文件夹或 ZIP / CBZ 开始阅读\n\n" + ex.Message; }
-        finally { busy = false; }
+        finally { busy = false; shareOnce = null; }
     }
     void DirectoryUI(bool locate)
     {

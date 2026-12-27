@@ -80,6 +80,7 @@
    <ScrollViewer Name="TOC" Grid.Row="2" VerticalScrollBarVisibility="Auto" Focusable="False" PanningMode="VerticalOnly"><StackPanel Name="Contents" Margin="9,0,6,10"/></ScrollViewer>
    <StackPanel Grid.Row="3">
     <Border Style="{StaticResource hr}"/>
+    <Button Name="TabletSide" Content="平板阅读" Margin="12,8,12,0" Background="{DynamicResource Chip}" Foreground="{DynamicResource Ice}" FontSize="13" Padding="5,6"/>
     <Button Name="Follow" Margin="12,9,12,0" Content="连续阅读 · 指南顺序" Background="{DynamicResource Selected}" FontSize="12" ToolTip="切换指南顺序和同系列连续阅读"/>
     <Grid Margin="12,8,12,10">
      <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="7"/><ColumnDefinition/></Grid.ColumnDefinitions>
@@ -101,6 +102,7 @@
      <Button Name="Scale" Content="100%" Width="58" FontFamily="Segoe UI" Padding="6,6" FontSize="13" ToolTip="原始尺寸   O"/>
      <Button Name="Plus" Style="{StaticResource glyph}" Content="&#xE710;" ToolTip="放大   Ctrl + ↑"/>
      <Border Background="{DynamicResource Rule}" Width="1" Height="19" Margin="9,0"/>
+     <Button Name="TabletTop" Content="平板阅读" ToolTip="在同一 Wi-Fi 下扫码阅读" Background="{DynamicResource Chip}" Foreground="{DynamicResource Ice}" FontSize="13" Padding="9,6" Margin="0,0,6,0"/>
      <Button Name="LensMenu" Foreground="{DynamicResource Ice}" Background="{DynamicResource Chip}" Padding="9,6" FontSize="13" ToolTip="设置放大镜的倍率和取景宽度，轻按 Shift 开关"/>
      <Button Name="Help" Padding="6,3" ToolTip="阅读快捷键与放大镜设置   H" AutomationProperties.Name="阅读快捷键">
       <Border Width="23" Height="23" CornerRadius="12" BorderThickness="1.5" BorderBrush="{DynamicResource Muted}">
@@ -305,6 +307,49 @@
     </DockPanel>
    </StackPanel>
   </Grid>
+ </Border>
+</Grid>
+<Grid Name="TabletPanel" Visibility="Collapsed" Panel.ZIndex="30" Focusable="True" KeyboardNavigation.TabNavigation="Cycle">
+ <Border Name="TabletShade" Background="#AC020912"/>
+ <Border VerticalAlignment="Center" Margin="16" MaxWidth="586" Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Steel}" BorderThickness="1" CornerRadius="12">
+  <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+   <StackPanel Margin="24,18,24,21">
+    <DockPanel>
+     <Button Name="TabletClose" DockPanel.Dock="Right" Content="关闭窗口   Esc" Padding="9,6" Foreground="{DynamicResource Muted}" Focusable="True"/>
+     <StackPanel Orientation="Horizontal">
+      <Path Stroke="{DynamicResource Ice}" StrokeThickness="2" StrokeLineJoin="Round" Data="M1,1 H17 V23 H1 Z M7,20 H11" VerticalAlignment="Center"/>
+      <TextBlock Text="平板阅读" Margin="12,0,0,0" FontWeight="Bold" FontSize="22" Foreground="{DynamicResource Strong}"/>
+     </StackPanel>
+    </DockPanel>
+    <TextBlock Name="TabletBook" Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis" Margin="0,7,0,15"/>
+    <Border CornerRadius="7" Padding="16" Background="{DynamicResource PanelDeep}" BorderBrush="{DynamicResource Rule}" BorderThickness="1">
+     <Grid>
+      <StackPanel Name="TabletStart">
+       <TextBlock Text="选择电脑连接的网络" Foreground="{DynamicResource Strong}" FontWeight="SemiBold"/>
+       <ComboBox Name="TabletAdapter" Padding="9,7" Margin="0,10,0,12" FontSize="15" Foreground="#172433"/>
+       <TextBlock Text="请在可信的家庭网络上使用。配对后，平板可查看当前书库的目录和页面。局域网内使用 HTTP 明文传输。" TextWrapping="Wrap" LineHeight="22" Foreground="{DynamicResource Muted}"/>
+      </StackPanel>
+      <Grid Name="TabletOnline" Visibility="Collapsed">
+       <Grid.ColumnDefinitions><ColumnDefinition Width="185"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+       <Image Name="TabletQR" Width="185" Height="185" RenderOptions.BitmapScalingMode="NearestNeighbor" Stretch="Fill"/>
+       <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="20,0,0,0">
+        <TextBlock Text="用平板相机扫码阅读" FontWeight="Bold" FontSize="18" Foreground="{DynamicResource Strong}"/>
+        <TextBlock Text="也可以在浏览器输入" Margin="0,14,0,2" FontSize="13" Foreground="{DynamicResource Muted}"/>
+        <TextBlock Name="TabletUrl" FontFamily="Segoe UI" Foreground="{DynamicResource Ice}" FontSize="18" FontWeight="SemiBold"/>
+        <TextBlock Text="配对码" FontSize="13" Foreground="{DynamicResource Muted}" Margin="0,12,0,0"/>
+        <TextBlock Name="TabletPin" FontFamily="Consolas" FontSize="27" FontWeight="Bold" Foreground="{DynamicResource Strong}"/>
+       </StackPanel>
+      </Grid>
+     </Grid>
+    </Border>
+    <TextBlock Name="TabletNote" TextWrapping="Wrap" LineHeight="21" FontSize="13" Margin="0,12,0,14" Foreground="{DynamicResource Muted}"/>
+    <DockPanel>
+     <Button Name="TabletToggle" DockPanel.Dock="Right" Background="{DynamicResource Ice}" Foreground="{DynamicResource FocusText}" Content="开启共享" FontWeight="SemiBold" Padding="20,9" Focusable="True"/>
+     <Button Name="TabletCopy" DockPanel.Dock="Right" Background="{DynamicResource Slate}" Content="复制地址" Padding="15,9" Margin="0,0,8,0" Visibility="Collapsed" Focusable="True"/>
+     <TextBlock Name="TabletState" Text="尚未开启" Foreground="{DynamicResource Ice}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+    </DockPanel>
+   </StackPanel>
+  </ScrollViewer>
  </Border>
 </Grid>
 <Grid Name="JumpPrompt" Visibility="Collapsed" Panel.ZIndex="40" Focusable="True" KeyboardNavigation.TabNavigation="Cycle">

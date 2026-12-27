@@ -84,7 +84,7 @@ partial class Reader
         };
         w.PreviewMouseMove += (s, e) =>
         {
-            if (pendingJump.HasValue || helpVisible || atlasVisible || sidebar || dragging || seeking)
+            if (pendingJump.HasValue || tabletVisible || helpVisible || atlasVisible || sidebar || dragging || seeking)
                 return;
             if (keyboardLens.HasValue)
             {
@@ -154,6 +154,7 @@ partial class Reader
         Show("EdgeMaps", Guided);
         Show("ViewChoices", Guided);
         Show("SideMaps", Guided);
+        Show("TabletTop", stage.ActualWidth >= 960);
         Show("Scale", !Guided || stage.ActualWidth >= 780);
         Show("Wide", !Guided || stage.ActualWidth >= 760);
         Show("Previous", !full && !sidebar && (controls || gap >= 68));
@@ -315,7 +316,7 @@ partial class Reader
     }
     void Magnify()
     {
-        if (!lensOn || !w.IsActive || pendingJump.HasValue || helpVisible || sidebar || atlasVisible || dragging || seeking ||
+        if (!lensOn || !w.IsActive || pendingJump.HasValue || tabletVisible || helpVisible || sidebar || atlasVisible || dragging || seeking ||
             stage.ActualWidth < 32 || stage.ActualHeight < 32 || picture.Source == null || leftPage == null ||
             (!keyboardLens.HasValue && !picture.IsMouseOver) || !picture.IsVisible || awaitingPage || picture.ActualWidth < 1 || picture.ActualHeight < 1)
         {

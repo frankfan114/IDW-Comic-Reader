@@ -1,5 +1,6 @@
 ﻿using System;
 using System.IO;
+using System.Net;
 using System.Linq;
 using System.Reflection;
 using System.Threading.Tasks;
@@ -28,6 +29,67 @@ static class ReaderTests
         using (var f = File.Create(p))
             encoder.Save(f);
     }
+    static void CheckTablet(Book book)
+    {
+        var local = new TabletNetwork(IPAddress.Parse("192.168.127.21"), IPAddress.Parse("255.255.255.0"), "Test");
+        Check(local.Contains(IPAddress.Parse("192.168.127.8")) &&
+              !local.Contains(IPAddress.Parse("192.168.126.8")) && !local.Contains(IPAddress.Loopback), "only selected subnet");
+        var loop = new TabletNetwork(IPAddress.Loopback, IPAddress.Parse("255.0.0.0"), "Test");
+        int pos = 0;
+        using (var server = new TabletServer(loop, book, () => pos, 0))
+        {
+            byte[] Get(string path, int status, string token = null, string pin = null, string origin = null)
+            {
+                var req = WebRequest.CreateHttp(server.Url + path);
+                req.Proxy = null;
+                req.Timeout = 6000;
+                if (pin != null) req.Headers["X-Pair-Code"] = pin;
+                if (token != null) req.Headers["Authorization"] = "Bearer " + token;
+                if (origin != null) req.Headers["Origin"] = origin;
+                HttpWebResponse response;
+                try { response = (HttpWebResponse)req.GetResponse(); }
+                catch (WebException e) when (e.Response != null) { response = (HttpWebResponse)e.Response; }
+                using (response)
+                using (var output = new MemoryStream())
+                {
+                    Check((int)response.StatusCode == status, "tablet status " + path);
+                    Check(response.Headers["Cache-Control"] == "no-store", "tablet cache");
+                    response.GetResponseStream().CopyTo(output);
+                    return output.ToArray();
+                }
+            }
+            string Text(byte[] bytes) => System.Text.Encoding.UTF8.GetString(bytes);
+            var html = Text(Get("", 200));
+            Check(html.Contains("平板") && !html.Contains(server.Pin) && !html.Contains(book.Location), "public pairing page");
+            Get("book", 401);
+            Get("page/0", 401, "invalid");
+            Get("pair", 401, pin: "wrong");
+            var token = Text(Get("pair", 200, pin: server.Pin));
+            Check(server.QrUrl == server.Url + "#" + token && token.Length == 22 && !html.Contains(token), "QR and manual access");
+            Check(PairingQr.Draw(server.QrUrl).PixelWidth == 37, "offline QR");
+            Get("book", 403, token, origin: "http://example.invalid");
+            string catalog = Text(Get("book", 200, token));
+            Check(catalog.Contains(book.Parts[0].Title) && !catalog.Contains("IDWComicReader-Test-") &&
+                  !catalog.Contains("archive.cbz") && !catalog.Contains("1.png"), "no source paths");
+            pos = 1;
+            Check(Text(Get("position", 200, token)) == "1", "read current PC position");
+            foreach (var path in new[] { "page/-1", "page/6", "page/test.jpg", "page/0?file=1", "library.xml" })
+                Get(path, 404, token);
+            foreach (int index in new[] { 0, 4 })
+            {
+                var bytes = Get("page/" + index, 200, token);
+                using (var stream = new MemoryStream(bytes))
+                    Check(bytes[0] == 255 && bytes[1] == 216 && PageRef.Decode(stream, 0).PixelWidth == 1, "tablet JPEG from image or archive");
+            }
+            for (int i = 0; i < 5; i++) Get("pair", i < 4 ? 401 : 429, pin: "bad");
+            Get("pair", 429, pin: server.Pin);
+            Get("book", 200, token);
+            server.Dispose();
+            using (var next = new TabletServer(loop, book, () => pos, new Uri(server.Url).Port))
+                Check(next.QrUrl != server.QrUrl, "stop, release port and renew key");
+        }
+        Console.WriteLine("Verified tablet pairing, subnet, origin, page bounds, folder/CBZ images and session renewal");
+    }
     static void TempBook()
     {
         string tmp = Path.Combine(Path.GetTempPath(), "IDWComicReader-Test-" + Guid.NewGuid().ToString("N"));
@@ -54,6 +116,7 @@ static class ReaderTests
             var subset = Book.Guided(path);
             Check(subset.Parts.Count == 2 && subset.Count == 6 && subset.Parts[1].Start == 3, "sparse library");
             Check(subset.Timeline.Items.Count > subset.Parts.Count, "unavailable entries remain visible");
+            CheckTablet(subset);
             Check(Shelf.Detect(sample) == path, "discover parent mapping");
             foreach (string unsafePath in new[] { @"..\outside", @"C:\outside", @"\\host\share", "\u002e\u002e/escape", "image.jpg:stream" })
             {
@@ -109,6 +172,19 @@ static class ReaderTests
             index = part.End + 1;
         }
         Check(index == b.Count, "last page");
+        using (var server = new TabletServer(new TabletNetwork(IPAddress.Loopback, IPAddress.Parse("255.0.0.0"), "test"), b, () => 0, 0))
+        using (var client = new WebClient { Proxy = null })
+        {
+            client.Headers["Authorization"] = "Bearer " + server.QrUrl.Split('#')[1];
+            Check(client.DownloadData(server.Url + "book").Length > 0, "local catalog");
+            foreach (int page in new[] { b.Pages.FindIndex(p => p.PdfIndex >= 0), b.Pages.FindIndex(p => p.PdfIndex < 0) })
+            {
+                if (page < 0) continue;
+                using (var data = new MemoryStream(client.DownloadData(server.Url + "page/" + page)))
+                    Check(PageRef.Decode(data, 80).PixelWidth > 0, "tablet local page");
+                Console.WriteLine("Verified tablet render from " + (b.Pages[page].PdfIndex >= 0 ? "PDF" : "image"));
+            }
+        }
         foreach (var id in new[] { "mtmte-22", "dark-02", "dark-03", "rid-22", "infestation-01", "infestation-02", "optimus-01" })
         {
             var item = b.Timeline.ById[id];
@@ -267,6 +343,12 @@ partial class Reader
         File.WriteAllText(Path.Combine(temp, "diagram.txt"), "Family");
         r.SetupRoutes();
         r.SetupSurface();
+        r.SetupTablet();
+        r.OpenTablet();
+        if (!r.tabletVisible || r.tablet != null || r.Btn("TabletToggle").IsEnabled)
+            throw new Exception("Only share a populated book on explicit request");
+        r.HandleKey(Key.Escape, ModifierKeys.None, false, false);
+        if (r.tabletVisible) throw new Exception("Escape must dismiss the tablet panel");
         try
         {
             if (r.diagram != Diagram.Vertical || MapNames.Length != 2 || window.FindName("FamilyTree") != null)
