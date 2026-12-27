@@ -90,12 +90,39 @@ static class ReaderTests
         }
         Console.WriteLine("Verified tablet pairing, subnet, origin, page bounds, folder/CBZ images and session renewal");
     }
+    static void CheckJpeg(string tmp)
+    {
+        var bitmap = BitmapSource.Create(3, 2, 96, 96, PixelFormats.Bgr24, null, new byte[18], 9);
+        var encoder = new JpegBitmapEncoder { QualityLevel = 85 };
+        encoder.Frames.Add(BitmapFrame.Create(bitmap));
+        using var stream = new MemoryStream();
+        encoder.Save(stream);
+        byte[] original = stream.ToArray();
+        var metadata = new byte[] { 255, 225, 0, 6, 69, 120, 105, 102, 255, 254, 0, 4, 65, 66 };
+        var path = Path.Combine(tmp, "fast.jpg");
+        try
+        {
+            File.WriteAllBytes(path, original.Take(2).Concat(metadata).Concat(original.Skip(2)).Concat(metadata).ToArray());
+            var image = TabletJpeg.Read(new PageRef { PathName = path });
+            var clean = TabletJpeg.StripMetadata((byte[])original.Clone());
+            Check(image != null && image.SequenceEqual(clean), "JPEG metadata and trailing data removed");
+            using var decoded = new MemoryStream(image);
+            Check(PageRef.Decode(decoded, 0).PixelWidth == 3, "JPEG scan remains decodable");
+            Check(TabletJpeg.Read(new PageRef { Entry = 1, PathName = path }) == null, "archive uses decoder");
+            Check(TabletJpeg.Read(new PageRef { PdfIndex = 0, PathName = path }) == null, "PDF uses decoder");
+            foreach (var broken in new[] { new byte[] { 255, 216, 255, 217 },
+                new byte[] { 255, 216, 255, 224, 255, 255 }, original.Take(original.Length - 2).ToArray() })
+                Check(TabletJpeg.StripMetadata(broken) == null, "reject damaged JPEG");
+        }
+        finally { File.Delete(path); }
+    }
     static void TempBook()
     {
         string tmp = Path.Combine(Path.GetTempPath(), "IDWComicReader-Test-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(tmp);
         try
         {
+            CheckJpeg(tmp);
             string sample = Path.Combine(tmp, "sample");
             Directory.CreateDirectory(sample);
             foreach (int n in new[] { 1, 10, 2 })

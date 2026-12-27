@@ -39,6 +39,8 @@ header{border-bottom:1px solid var(--rule);padding-top:max(7px,env(safe-area-ins
 footer{border-top:1px solid var(--rule);padding-bottom:max(7px,env(safe-area-inset-bottom))}
 #title{flex:1;min-width:0;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;font-size:16px;margin:0 5px}
 #pages{flex:1;display:flex;min-height:0;position:relative;overflow:auto;overscroll-behavior:contain;touch-action:pan-y pinch-zoom;-webkit-user-select:none;user-select:none}
+#pages[aria-busy=true]::after{content:"";position:fixed;top:0;left:0;height:3px;width:100%;background:var(--blue);opacity:0;animation:waiting 1s .2s infinite alternate;pointer-events:none}
+@keyframes waiting{from{opacity:.25}to{opacity:.95}}
 #pages img{display:block;width:100%;height:auto;align-self:flex-start;flex:none;pointer-events:none;margin:auto 0}
 #pages.fit img{object-fit:contain;width:100%;height:100%}
 #pages.double img{width:50%;object-position:right center}
@@ -123,7 +125,7 @@ const store = (kind,key,value) => { try { window[kind].setItem(key,value); } cat
 let token = location.hash.slice(1) || read('sessionStorage','idw.session') || '';
 if (location.hash) history.replaceState(null,'','/');
 let book, parts, chapter, page, width = 1, gen = 0, undoPage, hintTimer, tab, follow, key;
-let fit = false, spread = false, urls = [], controller, start;
+let fit = false, spread = false, start;
 const serial = (a,b) => a.serial - b.serial || a.start - b.start;
 const same = section => parts.filter(s => s.series === section.series).sort(serial);
 
@@ -135,14 +137,44 @@ async function api(path, pin, signal) {
  if (!response.ok) throw new Error('read');
  return response;
 }
+// Reuse both in-flight and decoded pages. The window holds the displayed
+// spread, one behind it (if visited), and at most two pages ahead.
+const frames = new Map();
+function discard(n) {
+ const entry = frames.get(n);
+ if (!entry) return;
+ frames.delete(n);
+ entry.abort.abort();
+ if (entry.url) URL.revokeObjectURL(entry.url);
+}
 function release() {
- for (const url of urls) URL.revokeObjectURL(url);
- urls = [];
  pages.replaceChildren();
+ for (const n of frames.keys()) discard(n);
+}
+function loadPage(n) {
+ const cached = frames.get(n);
+ if (cached) return cached.ready;
+ const abort = new AbortController();
+ const entry = {abort, url:null, ready:null};
+ frames.set(n,entry);
+ entry.ready = (async () => {
+  try {
+   const blob = await (await api('/page/'+n,null,abort.signal)).blob();
+   if (abort.signal.aborted) throw new Error('cancelled');
+   const image = new Image();
+   entry.url = URL.createObjectURL(blob);
+   image.src = entry.url;
+   await image.decode();
+   return image;
+  } catch(e) {
+   if (frames.get(n) === entry) discard(n);
+   throw e;
+  }
+ })();
+ return entry.ready;
 }
 function disconnect(note) {
  gen++;
- if (controller) controller.abort();
  release();
  clearTimeout(hintTimer);
  if ($('jump').open) $('jump').close();
@@ -196,24 +228,56 @@ function label(n) {
  const i = n - chapter.start + 1;
  return i + (width === 2 && n === page ? '–'+(i+1) : '') + ' / ' + bar.max;
 }
-function neighbor(dir) {
- const list = follow ? same(chapter) : parts;
- return list[list.indexOf(chapter) + dir];
+function neighbor(section,dir) {
+ const list = follow ? same(section) : parts;
+ return list[list.indexOf(section) + dir];
 }
 function target(dir) {
  if (dir > 0 && page+width <= chapter.end) return page+width;
  const step = spread ? 2 : 1;
  if (dir < 0 && page > chapter.start) return Math.max(chapter.start,page-step);
- const other = neighbor(dir);
+ const other = neighbor(chapter,dir);
  if (!other) return -1;
  return dir > 0 ? other.start : other.end - (other.end-other.start)%step;
 }
+function ahead() {
+ const result = [];
+ let section = chapter, next = page+width;
+ while (result.length < 2) {
+  if (next > section.end) {
+   section = neighbor(section,1);
+   if (!section) break;
+   next = section.start;
+  }
+  result.push(next++);
+ }
+ return result;
+}
+function trim() {
+ const keep = new Set(ahead());
+ for (let n = page; n < page+width; n++) keep.add(n);
+ const prior = target(-1);
+ if (prior >= 0) {
+  keep.add(prior);
+  if (spread && parts.some(s => s.start <= prior && prior < s.end)) keep.add(prior+1);
+ }
+ for (const n of frames.keys()) if (!keep.has(n)) discard(n);
+}
+async function preload() {
+ if (!book || document.hidden || pages.getAttribute('aria-busy') === 'true') return;
+ const id = gen;
+ trim();
+ // Fetch the nearest page first so the second one does not compete with it.
+ for (const n of ahead()) {
+  if (id !== gen || document.hidden || !ahead().includes(n)) return;
+  try { await loadPage(n); }
+  catch { return; } // Retry only if the reader actually turns to this page.
+ }
+}
+document.addEventListener('visibilitychange',() => { if (!document.hidden) preload(); });
 async function show(n) {
  if (!book || n < 0 || n >= book.count) return;
  const id = ++gen;
- if (controller) controller.abort();
- controller = new AbortController();
- const signal = controller.signal;
  page = n;
  chapter = parts.find(s => n >= s.start && n <= s.end);
  width = spread && n < chapter.end ? 2 : 1;
@@ -226,33 +290,25 @@ async function show(n) {
  $('scale').textContent = fit || spread ? '适宽' : '整页';
  $('spread').textContent = spread ? '单页' : '双页';
  $('problem').hidden = true;
- pages.classList.toggle('fit',fit || spread);
- pages.classList.toggle('double',width === 2);
  pages.setAttribute('aria-busy','true');
- release();
- const pending = [];
+ trim();
  try {
-  const blobs = await Promise.all(Array.from({length:width},async (_,i) =>
-   (await api('/page/'+(n+i),null,signal)).blob()));
+  const images = await Promise.all(Array.from({length:width},(_,i) => loadPage(n+i)));
   if (id !== gen) return;
-  const images = blobs.map((blob,i) => {
-   const image = new Image(), url = URL.createObjectURL(blob);
-   pending.push(url);
-   image.alt = chapter.title+' · 第 '+(n-chapter.start+i+1)+' 页';
-   image.src = url;
-   return image;
-  });
-  await Promise.all(images.map(image => image.decode()));
-  if (id !== gen) return;
-  urls = pending.splice(0);
+  images.forEach((image,i) => image.alt = chapter.title+' · 第 '+(n-chapter.start+i+1)+' 页');
+  // Swap only when the whole spread is ready. A slow request never clears the screen.
+  pages.classList.toggle('fit',fit || spread);
+  pages.classList.toggle('double',width === 2);
   pages.replaceChildren(...images);
   pages.scrollTop = 0;
   store('localStorage',key,n);
- } catch(e) { if (id === gen) failed(e); }
- finally {
-  pending.forEach(url => URL.revokeObjectURL(url));
+ } catch(e) {
+  if (id === gen) failed(e);
+  return;
+ } finally {
   if (id === gen) pages.setAttribute('aria-busy','false');
  }
+ preload();
 }
 function jump(n) {
  $('shade').hidden = true;
@@ -311,6 +367,7 @@ $('route').onclick = () => {
  $('prev').disabled = target(-1) < 0;
  $('next').disabled = target(1) < 0;
  $('shade').hidden = true;
+ preload();
  hint('已切换为'+$('route').textContent);
 };
 $('pc').onclick = async () => {

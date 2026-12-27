@@ -12,7 +12,7 @@ using Path = System.IO.Path;
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 [assembly: AssemblyTitle("IDW漫画阅读器")]
 [assembly: AssemblyProduct("IDW漫画阅读器")]
-[assembly: AssemblyVersion("2.4.0.0")]
+[assembly: AssemblyVersion("2.4.1.0")]
 class PageRef
 {
     public string PathName, Inner;

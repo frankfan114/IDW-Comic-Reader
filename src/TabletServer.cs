@@ -181,6 +181,7 @@ sealed class TabletServer : IDisposable
             lock (clients)
             {
                 if (stopped) return;
+                client.NoDelay = true;
                 client.ReceiveTimeout = 5000;
                 client.SendTimeout = 15000;
             }
@@ -226,9 +227,13 @@ sealed class TabletServer : IDisposable
                     try
                     {
                         if (stopped) return;
-                        var jpeg = new JpegBitmapEncoder { QualityLevel = 93 };
-                        jpeg.Frames.Add(BitmapFrame.Create(pages[page].Load()));
-                        using (var data = new MemoryStream()) { jpeg.Save(data); image = data.ToArray(); }
+                        image = TabletJpeg.Read(pages[page]);
+                        if (image == null)
+                        {
+                            var jpeg = new JpegBitmapEncoder { QualityLevel = 93 };
+                            jpeg.Frames.Add(BitmapFrame.Create(pages[page].Load()));
+                            using (var data = new MemoryStream()) { jpeg.Save(data); image = data.ToArray(); }
+                        }
                     }
                     catch (Exception) { Reply(stream, "500 Page Unavailable"); return; }
                     finally { renders.Release(); }
