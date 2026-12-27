@@ -342,6 +342,10 @@
       </Grid>
      </Grid>
     </Border>
+    <DockPanel Margin="0,12,0,0">
+     <Button Name="TabletForget" DockPanel.Dock="Right" Content="解除全部配对" Background="{DynamicResource RedPanel}" Foreground="{DynamicResource Signal}" Padding="10,5" FontSize="13" Focusable="True"/>
+     <CheckBox Name="TabletAuto" VerticalAlignment="Center" VerticalContentAlignment="Center" Foreground="{DynamicResource Strong}" Content="在此网络打开阅读器时自动共享" ToolTip="仅在已确认的 Windows 网络、网卡和本机地址上自动开启。"/>
+    </DockPanel>
     <TextBlock Name="TabletNote" TextWrapping="Wrap" LineHeight="21" FontSize="13" Margin="0,12,0,14" Foreground="{DynamicResource Muted}"/>
     <DockPanel>
      <Button Name="TabletToggle" DockPanel.Dock="Right" Background="{DynamicResource Ice}" Foreground="{DynamicResource FocusText}" Content="开启共享" FontWeight="SemiBold" Padding="20,9" Focusable="True"/>

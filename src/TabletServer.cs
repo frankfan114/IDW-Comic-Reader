@@ -43,8 +43,31 @@ sealed class TabletNetwork
             if ((a[i] & m[i]) != (b[i] & m[i])) return false;
         return true;
     }
+    public string TrustKey { get; private set; }
+    static Dictionary<Guid,string> Profiles()
+    {
+        var result = new Dictionary<Guid,string>();
+        try
+        {
+            foreach (var profile in Windows.Networking.Connectivity.NetworkInformation.GetConnectionProfiles())
+            {
+                if (profile.GetNetworkConnectivityLevel() == Windows.Networking.Connectivity.NetworkConnectivityLevel.None)
+                    continue;
+                var adapter = profile.NetworkAdapter;
+                if (adapter == null || adapter.NetworkItem == null || adapter.NetworkItem.NetworkId == Guid.Empty ||
+                    string.IsNullOrWhiteSpace(profile.ProfileName)) continue;
+                result[adapter.NetworkAdapterId] = adapter.NetworkItem.NetworkId + "|" + profile.ProfileName;
+            }
+        }
+        catch (Exception) { result.Clear(); } // Manual sharing still works without a profile.
+        return result;
+    }
+    internal static string Identity(Guid adapter, string profile, IPAddress address, IPAddress mask) =>
+        TabletDevices.Fingerprint(adapter + "|" + profile + "|" + address + "|" + mask);
+
     public static IEnumerable<TabletNetwork> Available()
     {
+        var profiles = Profiles();
         var adapters = NetworkInterface.GetAllNetworkInterfaces()
             .Where(n => n.OperationalStatus == OperationalStatus.Up &&
                    (n.NetworkInterfaceType == NetworkInterfaceType.Wireless80211 || n.NetworkInterfaceType == NetworkInterfaceType.Ethernet))
@@ -53,7 +76,12 @@ sealed class TabletNetwork
         foreach (var adapter in adapters)
             foreach (var addr in adapter.GetIPProperties().UnicastAddresses)
                 if (Private(addr.Address) && addr.IPv4Mask != null && !addr.IPv4Mask.Equals(IPAddress.Any))
-                    yield return new TabletNetwork(addr.Address, addr.IPv4Mask, adapter.Name);
+                {
+                    var nic = new TabletNetwork(addr.Address, addr.IPv4Mask, adapter.Name);
+                    if (Guid.TryParse(adapter.Id, out var id) && profiles.TryGetValue(id, out string profile))
+                        nic.TrustKey = Identity(id, profile, addr.Address, addr.IPv4Mask);
+                    yield return nic;
+                }
     }
 }
 
@@ -216,6 +244,31 @@ sealed class TabletServer : IDisposable
         return null;
     }
 
+    public volatile TabletDevices Devices;
+    static bool DevicePath(string path) => path == "/device/remember" || path == "/device/resume" || path == "/device/forget";
+    void Device(NetworkStream stream, string path, Dictionary<string, string> headers)
+    {
+        if (!headers.TryGetValue("Origin", out var origin) || origin != "http://" + host ||
+            !headers.TryGetValue("X-Reader-Device", out var flag) || flag != "1")
+        { Reply(stream, "403 Forbidden"); return; }
+        if (path == "/device/remember" && (!headers.TryGetValue("Authorization", out var auth) || auth != "Bearer " + token))
+        { Reply(stream, "401 Unauthorized"); return; }
+        headers.TryGetValue("Cookie", out var existing);
+        string updated;
+        try
+        {
+            lock (clients)
+            {
+                if (stopped) return;
+                updated = Devices?.Update(path.Substring("/device/".Length), existing);
+            }
+        }
+        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+        { Reply(stream, "503 Unavailable"); return; }
+        if (updated == null) { Reply(stream, "204 No Content"); return; }
+        Reply(stream, "200 OK", "text/plain", path == "/device/resume" ? Encoding.ASCII.GetBytes(token) : null, updated);
+    }
+
     void Serve(object state)
     {
         var client = (TcpClient)state;
@@ -233,7 +286,7 @@ sealed class TabletServer : IDisposable
                 var lines = Headers(stream);
                 if (lines == null || stopped) return;
                 var request = lines[0].Split(' ');
-                if (request.Length != 3 || (request[0] != "GET" && !(request[0] == "POST" && request[1] == "/sync")) || request[2] != "HTTP/1.1")
+                if (request.Length != 3 || (request[0] != "GET" && !(request[0] == "POST" && (request[1] == "/sync" || DevicePath(request[1])))) || request[2] != "HTTP/1.1")
                 { Reply(stream, "400 Bad Request"); return; }
                 var headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
                 foreach (string line in lines.Skip(1))
@@ -251,6 +304,12 @@ sealed class TabletServer : IDisposable
                     (headers.TryGetValue("Content-Length", out var length) && length != "0"))
                 { Reply(stream, "400 Bad Request"); return; }
                 string path = request[1];
+                if (DevicePath(path))
+                {
+                    if (request[0] == "POST") Device(stream, path, headers);
+                    else Reply(stream, "405 Method Not Allowed");
+                    return;
+                }
                 if (path == "/") { Reply(stream, "200 OK", "text/html; charset=utf-8", html); return; }
                 if (path == "/pair")
                 {
@@ -317,10 +376,11 @@ sealed class TabletServer : IDisposable
             return "401 Unauthorized";
         }
     }
-    static void Reply(Stream stream, string status, string type = "text/plain", byte[] body = null)
+    static void Reply(Stream stream, string status, string type = "text/plain", byte[] body = null, string cookie = null)
     {
         string headers = "HTTP/1.1 " + status + "\r\nContent-Type: " + type + "\r\nContent-Length: " +
             (body?.Length ?? 0) + "\r\nConnection: close\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\n" +
+            (cookie == null ? "" : "Set-Cookie: " + cookie + "\r\n") +
             "X-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\n" +
             "Content-Security-Policy: default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; " +
             "img-src blob: data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'\r\n\r\n";

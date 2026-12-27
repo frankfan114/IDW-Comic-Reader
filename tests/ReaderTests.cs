@@ -29,6 +29,80 @@ static class ReaderTests
         using (var f = File.Create(p))
             encoder.Save(f);
     }
+    static void CheckRememberedBrowser(Book book, string folder)
+    {
+        var loop = new TabletNetwork(IPAddress.Loopback, IPAddress.Parse("255.0.0.0"), "Test");
+        var adapter = Guid.NewGuid();
+        string first = TabletNetwork.Identity(adapter, "Home", loop.Address, IPAddress.Loopback);
+        string away = TabletNetwork.Identity(adapter, "Guest", loop.Address, IPAddress.Loopback);
+        Check(first != away && first == TabletNetwork.Identity(adapter, "Home", loop.Address, IPAddress.Loopback), "trusted profile identity");
+        string file = Path.Combine(folder, "tablet-devices.txt");
+        var cookies = new CookieContainer();
+        string Request(TabletServer server, string action, int status, string auth = null, string origin = null)
+        {
+            var request = WebRequest.CreateHttp(server.Url + "device/" + action);
+            request.Method = "POST";
+            request.ContentLength = 0;
+            request.Headers["Origin"] = origin ?? server.Url.TrimEnd('/');
+            request.Headers["X-Reader-Device"] = "1";
+            if (auth != null) request.Headers["Authorization"] = "Bearer " + auth;
+            request.CookieContainer = cookies;
+            request.Proxy = null;
+            request.Timeout = 5000;
+            HttpWebResponse response;
+            try { response = (HttpWebResponse)request.GetResponse(); }
+            catch (WebException ex) when (ex.Response != null) { response = (HttpWebResponse)ex.Response; }
+            using (response)
+            {
+                Check((int)response.StatusCode == status, "device " + action);
+                if (status == 200 && action == "remember")
+                {
+                    string set = response.Headers["Set-Cookie"];
+                    Check(set != null && set.Contains("SameSite=Strict") && set.Contains("HttpOnly") &&
+                        set.Contains("Max-Age=") && set.Contains("Path=/device/"), "remembered cookie lifetime and scope");
+                }
+                using var body = new StreamReader(response.GetResponseStream());
+                return body.ReadToEnd();
+            }
+        }
+        try
+        {
+            int port;
+            string old;
+            using (var server = new TabletServer(loop, book, 0, 0))
+            {
+                port = new Uri(server.Url).Port;
+                old = server.QrUrl.Split('#')[1];
+                Request(server, "remember", 204, old);
+                server.Devices = new TabletDevices(folder, first);
+                Request(server, "remember", 401);
+                Request(server, "remember", 403, old, "http://example.invalid");
+                Request(server, "resume", 204);
+                Request(server, "remember", 200, old);
+                Request(server, "remember", 200, old);
+                Check(server.Devices.Count == 1, "same browser does not create duplicates");
+                string secret = cookies.GetCookies(new Uri(server.Url + "device/resume"))["idw_device"].Value;
+                Check(cookies.GetCookies(new Uri(server.Url + "book")).Count == 0, "credential restricted to device API");
+                Check(!File.ReadAllText(file).Contains(secret) && !File.ReadAllText(file).Contains(old), "no raw credentials on disk");
+            }
+            using (var next = new TabletServer(loop, book, 0, port))
+            {
+                next.Devices = new TabletDevices(folder, away);
+                Request(next, "resume", 204);
+                next.Devices = new TabletDevices(folder, first);
+                string current = Request(next, "resume", 200);
+                Check(current != old && current == next.QrUrl.Split('#')[1], "new session after relaunch");
+                Request(next, "forget", 200);
+                Request(next, "resume", 204);
+                Request(next, "remember", 200, current);
+                next.Devices.Clear();
+                Request(next, "resume", 204);
+            }
+            Console.WriteLine("Verified remembered browser, session rotation, network isolation and revocation");
+        }
+        finally { File.Delete(file); }
+    }
+
     static void CheckTablet(Book book)
     {
         var local = new TabletNetwork(IPAddress.Parse("192.168.127.21"), IPAddress.Parse("255.255.255.0"), "Test");
@@ -171,6 +245,7 @@ static class ReaderTests
             Check(subset.Parts.Count == 2 && subset.Count == 6 && subset.Parts[1].Start == 3, "sparse library");
             Check(subset.Timeline.Items.Count > subset.Parts.Count, "unavailable entries remain visible");
             CheckTablet(subset);
+            CheckRememberedBrowser(subset, tmp);
             Check(Shelf.Detect(sample) == path, "discover parent mapping");
             foreach (string unsafePath in new[] { @"..\outside", @"C:\outside", @"\\host\share", "\u002e\u002e/escape", "image.jpg:stream" })
             {

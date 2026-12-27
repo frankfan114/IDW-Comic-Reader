@@ -238,12 +238,7 @@ partial class Reader
             mode = dual ? 0 : 1;
             otherMode = dual ? 1 : 0;
             Go(b.First >= 0 ? b.First : last);
-            if (shareOnce != null)
-            {
-                OpenTablet();
-                var selected = Adapters.Items.Cast<TabletNetwork>().FirstOrDefault(n => n.Address.ToString() == shareOnce);
-                if (selected != null) { Adapters.SelectedItem = selected; EnableTablet(); }
-            }
+            TabletAtStartup();
             Say(dual ? "双页适屏   ·   P 切到单页" : "单页适宽   ·   R 看整页   ·   P 切到双页");
             try
             {

@@ -73,6 +73,7 @@ dialog .row{justify-content:flex-end;padding:0}
 #merge{width:min(92%,450px);max-width:none}
 #merge button{display:block;text-align:left;width:100%;padding:12px 16px;white-space:normal;margin:9px 0;border-color:var(--rule)}
 #merge button span{display:block;font-size:14px;font-weight:400;line-height:1.6;margin-top:4px;color:var(--muted)}
+.forget{font-size:13px;color:var(--muted);min-height:38px;border-bottom:1px solid var(--rule);border-radius:0}
 </style>
 </head>
 <body>
@@ -80,7 +81,7 @@ dialog .row{justify-content:flex-end;padding:0}
  <form id="login">
   <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="var(--red)" d="M0 2L14 7V30L4 22Z"/><path fill="var(--blue)" d="M18 7L32 2L28 22L18 30Z"/><path fill="var(--panel)" d="M21 9L26 7L24 16L23 14L21 17Z"/></svg>IDW漫画阅读器</div>
   <h1>连接电脑书库</h1>
-  <p>在电脑上打开「平板阅读」，输入窗口中的八位配对码，或直接扫描二维码。</p>
+  <p>首次使用请扫描电脑上的二维码或输入八位配对码。已记住的浏览器会自动连接。</p>
   <label for="pin">配对码</label>
   <input id="pin" inputmode="numeric" pattern="[0-9]{8}" autocomplete="off" maxlength="8" required placeholder="00000000">
   <button class="primary" id="connect" type="submit">开始阅读</button>
@@ -111,6 +112,7 @@ dialog .row{justify-content:flex-end;padding:0}
     <button id="all">全部</button><button id="series">同系列</button><button id="peers">同期故事</button>
    </div>
    <div id="list"></div>
+   <button id="forget" class="forget">解除此浏览器的配对</button>
    <div id="tools" class="row"><button id="pc" title="所有已配对设备共用进度，点此检查连接">✓ 已同步</button><button id="route">按指南连读</button><button id="leave">断开</button></div>
   </aside>
  </div>
@@ -131,7 +133,7 @@ const $ = id => document.getElementById(id);
 const pages = $('pages'), app = $('app'), bar = $('progress');
 const read = (kind,key) => { try { return window[kind].getItem(key); } catch { return null; } };
 const store = (kind,key,value) => { try { window[kind].setItem(key,value); } catch {} };
-let token = location.hash.slice(1) || read('sessionStorage','idw.session') || '';
+let scan = location.hash.slice(1), token = read('sessionStorage','idw.session') || '', hintDevice = '';
 if (location.hash) history.replaceState(null,'','/');
 let book, parts, chapter, page, width = 1, gen = 0, undoPage, hintTimer, tab, follow, key;
 let fit = false, spread = false, start;
@@ -219,7 +221,7 @@ async function exchange(n) {
  } finally { clearTimeout(timer); }
 }
 function unavailable(error) {
- if (error.message === 'auth') return disconnect('共享已更新，请重新扫码或输入配对码。');
+ if (error.message === 'auth') return rejoin();
  syncStatus('等待重连');
  if (!retrying) hint('连接中断，正在重试同步');
  retrying = true;
@@ -339,7 +341,8 @@ async function startProgress(state) {
  removeLegacy();
  show(state.page);
  followProgress();
- hint('进度已同步 · 左右滑动翻页，轻点收起工具栏');
+ hint(hintDevice || '进度已同步 · 左右滑动翻页，轻点收起工具栏');
+ hintDevice = '';
 }
 function disconnect(note) {
  resetSync();
@@ -359,18 +362,56 @@ function disconnect(note) {
  $('message').textContent = note;
 }
 function failed(e) {
- if (e.message === 'auth') return disconnect('配对码无效或共享已重启。请重新扫码或输入新码。');
+ if (e.message === 'auth') return rejoin();
  const msg = e.message === 'limit' ? '尝试次数过多，请一分钟后再试。' :
   e.message === 'read' ? '这一页暂时无法读取，请重试或翻页。' : '无法连接电脑。请检查 Wi-Fi，并确认电脑保持唤醒且共享已开启。';
  if (app.hidden) $('message').textContent = msg;
  else { app.classList.remove('clean'); $('error').textContent = msg; $('problem').hidden = false; }
 }
+// The long-lived cookie is scoped to these endpoints. All page and progress
+// requests use a fresh, session-only token. Never replay a write on a new book.
+let connecting = false;
+async function device(action) {
+ const headers = {'X-Reader-Device':'1'};
+ if (action === 'remember') headers.Authorization = 'Bearer '+token;
+ const response = await fetch('/device/'+action,{method:'POST',credentials:'same-origin',cache:'no-store',headers});
+ if (response.status === 204) return '';
+ if (!response.ok) throw new Error('device');
+ return action === 'resume' ? response.text() : 'ok';
+}
+function rejoin() {
+ if (connecting) return;
+ disconnect('正在重新连接…');
+ connect();
+}
 async function connect(pin) {
+ if (connecting) return;
+ connecting = true;
  $('connect').disabled = true;
  $('message').textContent = '正在连接…';
  try {
+  let explicit = !!pin || !!scan;
   if (pin) token = await (await api('/pair',pin)).text();
-  const data = await (await api('/book')).json();
+  else if (scan) { token = scan; scan = ''; }
+  else token = await device('resume') || token;
+  if (!token) { $('message').textContent = ''; return; }
+  let data;
+  try { data = await (await api('/book')).json(); }
+  catch(e) {
+   if (e.message !== 'auth' || !explicit || pin) throw e;
+   token = await device('resume');
+   if (!token) throw e;
+   explicit = false;
+   data = await (await api('/book')).json();
+  }
+  if (explicit) {
+   try {
+    const saved = await device('remember');
+    if (saved && !(await device('resume'))) hintDevice = '浏览器未保存配对，请允许本站使用 Cookie。';
+    else if (!saved) hintDevice = '本次临时连接。电脑端可开启自动共享并记住浏览器。';
+    else hintDevice = '已记住这台设备，下次打开地址即可阅读';
+   } catch { hintDevice = '本次已连接，未能保存配对。'; }
+  }
   const state = await exchange(null);
   book = data;
   parts = data.parts;
@@ -382,8 +423,15 @@ async function connect(pin) {
   $('series').hidden = $('peers').hidden = $('route').hidden = !parts[0].series;
   $('route').textContent = follow ? '同系列连读' : '按指南连读';
   await startProgress(state);
- } catch(e) { failed(e); }
- finally { $('connect').disabled = false; }
+ } catch(e) {
+  if (e.message === 'auth') disconnect('配对已失效，请扫码或输入电脑显示的配对码。');
+  else {
+   failed(e);
+   if (!pin) setTimeout(() => {
+    if (!connecting && app.hidden && !$('pin').value && !document.hidden) connect();
+   },3500);
+  }
+ } finally { $('connect').disabled = false; connecting = false; }
 }
 function hint(text) {
  clearTimeout(hintTimer);
@@ -556,7 +604,14 @@ function list(kind,locate) {
  if (selected && locate) selected.scrollIntoView({block:'center'});
 }
 $('login').onsubmit = e => { e.preventDefault(); const pin = $('pin').value; $('pin').value = ''; connect(pin); };
-$('leave').onclick = () => disconnect('已断开，电脑端仍可管理共享。');
+$('leave').onclick = () => disconnect('已断开本次连接。已配对的浏览器可刷新页面重连。');
+$('forget').onclick = async () => {
+ if (!confirm('解除此浏览器的配对？下次需要重新扫码或输入配对码。')) return;
+ try {
+  await device('forget');
+  disconnect('已解除配对。');
+ } catch { alert('解除失败，请在电脑端解除配对。'); }
+};
 $('menu').onclick = () => { $('shade').hidden = false; $('search').value = ''; list('all',true); };
 $('shade').onclick = e => { if (e.target === $('shade')) $('shade').hidden = true; };
 $('close').onclick = () => $('shade').hidden = true;
@@ -607,7 +662,7 @@ document.addEventListener('keydown',e => {
  const dir = k === 'arrowright' || k === 'd' ? 1 : k === 'arrowleft' || k === 'a' ? -1 : 0;
  if (dir) { e.preventDefault(); if (!e.repeat) show(target(dir),true); }
 });
-if (token) connect();
+connect();
 </script>
 </body>
 </html>
