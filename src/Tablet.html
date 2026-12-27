@@ -70,6 +70,9 @@ dialog::backdrop{background:#03091299}
 dialog h2{font-size:19px;margin:0 0 8px}
 dialog .row{justify-content:flex-end;padding:0}
 @media(max-width:600px){header,footer{gap:2px}button{font-size:14px;padding:0 9px}#title{font-size:14px}#counter{font-size:12px}#progress{margin:0 3px}#hint{font-size:13px}}
+#merge{width:min(92%,450px);max-width:none}
+#merge button{display:block;text-align:left;width:100%;padding:12px 16px;white-space:normal;margin:9px 0;border-color:var(--rule)}
+#merge button span{display:block;font-size:14px;font-weight:400;line-height:1.6;margin-top:4px;color:var(--muted)}
 </style>
 </head>
 <body>
@@ -108,9 +111,15 @@ dialog .row{justify-content:flex-end;padding:0}
     <button id="all">全部</button><button id="series">同系列</button><button id="peers">同期故事</button>
    </div>
    <div id="list"></div>
-   <div id="tools" class="row"><button id="pc">接着电脑读</button><button id="route">按指南连读</button><button id="leave">断开</button></div>
+   <div id="tools" class="row"><button id="pc" title="所有已配对设备共用进度，点此检查连接">✓ 已同步</button><button id="route">按指南连读</button><button id="leave">断开</button></div>
   </aside>
  </div>
+ <dialog id="merge" aria-labelledby="mergeTitle">
+  <h2 id="mergeTitle">从哪一页继续读？</h2>
+  <p id="mergeNote">旧版记录的位置不同。只需选择一次，之后所有设备共用这一份进度。</p>
+  <button class="pill" id="useOld">沿用平板进度<span id="oldPage"></span></button>
+  <button id="useShared">沿用电脑进度<span id="sharedPage"></span></button>
+ </dialog>
  <dialog id="jump">
   <h2>要回到跳转前的位置吗？</h2><p id="origin"></p>
   <div class="row"><button id="undo" class="pill">返回原页</button><button id="keep" class="primary">留在这里</button></div>
@@ -178,7 +187,163 @@ function loadPage(n,cache=frames) {
  })();
  return entry.ready;
 }
+// Revision numbers belong to this pairing session. Only intentional, displayed
+// turns create writes. A refresh, background tab or remote update cannot echo.
+let session = 0, revision = 0, queued = null, sending = false, checking = false;
+let syncTimer, retryTimer, retrying = false;
+function syncStatus(label) {
+ $('pc').textContent = label;
+}
+function resetSync() {
+ session++;
+ clearInterval(syncTimer);
+ clearTimeout(retryTimer);
+ queued = null;
+ checking = sending = retrying = false;
+ if ($('merge').open) $('merge').close();
+}
+async function exchange(n) {
+ const controller = new AbortController();
+ const timer = setTimeout(() => controller.abort(),5000);
+ const headers = {Authorization:'Bearer '+token};
+ if (n !== null) {
+  headers['X-Reader-Page'] = String(n);
+  headers['X-Reader-Revision'] = String(revision);
+ }
+ try {
+  const response = await fetch('/sync',{method:n === null ? 'GET' : 'POST',headers,
+   signal:controller.signal,cache:'no-store',keepalive:n !== null});
+  if (response.status === 401) throw new Error('auth');
+  if (!response.ok && response.status !== 409) throw new Error('read');
+  return {...await response.json(), conflict:response.status === 409};
+ } finally { clearTimeout(timer); }
+}
+function unavailable(error) {
+ if (error.message === 'auth') return disconnect('共享已更新，请重新扫码或输入配对码。');
+ syncStatus('等待重连');
+ if (!retrying) hint('连接中断，正在重试同步');
+ retrying = true;
+}
+function accept(state) {
+ revision = state.revision;
+ retrying = false;
+ syncStatus('✓ 已同步');
+ if (state.page !== page) show(state.page);
+}
+function commit(n) {
+ queued = n;
+ syncStatus('同步中…');
+ flush();
+}
+async function flush() {
+ if (sending || queued === null || !book) return;
+ const active = session;
+ sending = true;
+ clearTimeout(retryTimer);
+ try {
+  while (queued !== null && active === session) {
+   const sent = queued;
+   const state = await exchange(sent);
+   if (active !== session) return;
+   revision = state.revision;
+   if (state.conflict) {
+    queued = null;
+    if ($('jump').open) $('jump').close();
+    accept(state);
+    if (state.page !== sent) hint('其他设备已更新，已跟到共同进度');
+    return;
+   }
+   if (queued === sent) queued = null;
+   retrying = false;
+  }
+  syncStatus('✓ 已同步');
+ } catch(e) {
+  if (active !== session) return;
+  unavailable(e);
+  if (active === session) retryTimer = setTimeout(flush,1500);
+ } finally {
+  if (active === session) sending = false;
+ }
+}
+function canPull() {
+ return book && !document.hidden && !sending && queued === null &&
+  !$('merge').open && !$('jump').open && pages.getAttribute('aria-busy') !== 'true';
+}
+async function pull() {
+ if (checking || !canPull()) return;
+ const active = session, turn = gen;
+ checking = true;
+ try {
+  const state = await exchange(null);
+  if (active !== session || turn !== gen || !canPull() || state.revision < revision) return;
+  accept(state);
+ } catch(e) {
+  if (active === session && turn === gen) unavailable(e);
+ } finally {
+  if (active === session) checking = false;
+ }
+}
+function followProgress() {
+ clearInterval(syncTimer);
+ syncTimer = setInterval(pull,750);
+}
+document.addEventListener('visibilitychange',() => { if (!document.hidden) pull(); });
+window.addEventListener('online',() => queued === null ? pull() : flush());
+window.addEventListener('pageshow',pull);
+function pageName(n) {
+ const s = parts.find(part => n >= part.start && n <= part.end);
+ return s.title+' · 第 '+(n-s.start+1)+' 页';
+}
+function removeLegacy() {
+ try { localStorage.removeItem(key); } catch {}
+}
+async function startProgress(state) {
+ resetSync();
+ revision = state.revision;
+ syncStatus('✓ 已同步');
+ // v2.4.2 had two independent bookmarks and recorded no reliable timestamp.
+ const legacy = Number.parseInt(read('localStorage',key),10);
+ if (legacy >= 0 && legacy < book.count && legacy !== state.page) {
+  const dialog = $('merge');
+  $('oldPage').textContent = pageName(legacy);
+  $('sharedPage').textContent = pageName(state.page);
+  const choose = async useOld => {
+   const active = session;
+   $('useOld').disabled = $('useShared').disabled = true;
+   try {
+    const chosen = await exchange(useOld ? legacy : null);
+    if (active !== session) return;
+    if (chosen.conflict && chosen.page !== legacy) {
+     revision = chosen.revision;
+     $('sharedPage').textContent = pageName(chosen.page);
+     $('mergeNote').textContent = '电脑进度刚刚更新，请重新选择。';
+     return;
+    }
+    dialog.close();
+    removeLegacy();
+    accept(chosen);
+    followProgress();
+    hint('已合并，之后所有设备共用进度');
+   } catch(e) {
+    if (active !== session) return;
+    if (e.message === 'auth') unavailable(e);
+    else $('mergeNote').textContent = '暂时连接不上电脑，原进度已保留，请重试。';
+   } finally { $('useOld').disabled = $('useShared').disabled = false; }
+  };
+  $('useOld').onclick = () => choose(true);
+  $('useShared').onclick = () => choose(false);
+  dialog.oncancel = e => e.preventDefault();
+  dialog.showModal();
+  return;
+ }
+ removeLegacy();
+ show(state.page);
+ followProgress();
+ hint('进度已同步 · 左右滑动翻页，轻点收起工具栏');
+}
 function disconnect(note) {
+ resetSync();
+ page = undefined;
  gen++;
  release();
  clearTimeout(hintTimer);
@@ -206,20 +371,17 @@ async function connect(pin) {
  try {
   if (pin) token = await (await api('/pair',pin)).text();
   const data = await (await api('/book')).json();
-  const pc = await (await api('/position')).json();
+  const state = await exchange(null);
   book = data;
   parts = data.parts;
   key = 'idw.progress.'+book.id;
-  const last = Number.parseInt(read('localStorage',key),10);
-  const resume = last >= 0 && last < data.count;
   follow = read('localStorage',key+'.route') === 'series' && !!parts[0].series;
   store('sessionStorage','idw.session',token);
   $('pair').hidden = true;
   app.hidden = false;
   $('series').hidden = $('peers').hidden = $('route').hidden = !parts[0].series;
   $('route').textContent = follow ? '同系列连读' : '按指南连读';
-  show(resume ? last : pc);
-  hint((resume ? '已恢复平板进度' : '已接上电脑进度')+' · 左右滑动翻页，轻点收起工具栏');
+  await startProgress(state);
  } catch(e) { failed(e); }
  finally { $('connect').disabled = false; }
 }
@@ -318,7 +480,7 @@ async function firstImage(n) {
   return loadPage(n);
  }
 }
-async function show(n) {
+async function show(n,local=false) {
  if (!book || n < 0 || n >= book.count) return;
  const id = ++gen;
  clearTimeout(upgradeTimer);
@@ -341,7 +503,7 @@ async function show(n) {
   const images = await Promise.all(current.map(firstImage));
   if (id !== gen) return;
   paint(images,false);
-  store('localStorage',key,n);
+  if (local && !$('jump').open) commit(n);
  } catch(e) {
   if (id === gen) failed(e);
   return;
@@ -358,7 +520,7 @@ function jump(n) {
  const far = Math.abs(order.indexOf(dest)-order.indexOf(chapter)) >= 2;
  undoPage = page;
  $('origin').textContent = chapter.title+' · 第 '+(page-chapter.start+1)+' 页';
- show(n);
+ show(n,true);
  if (far && $('jump').showModal) $('jump').showModal();
 }
 function list(kind,locate) {
@@ -410,21 +572,21 @@ $('route').onclick = () => {
  preload();
  hint('已切换为'+$('route').textContent);
 };
-$('pc').onclick = async () => {
- const id = gen;
- $('shade').hidden = true;
- try { const n = await (await api('/position')).json(); if (id === gen) jump(n); }
- catch(e) { if (id === gen) failed(e); }
-};
-$('keep').onclick = () => $('jump').close();
+$('pc').onclick = () => { if (queued !== null) flush(); else pull(); };
+function keepJump() {
+ $('jump').close();
+ if (pages.getAttribute('aria-busy') !== 'true' && $('problem').hidden) commit(page);
+}
+$('keep').onclick = keepJump;
+$('jump').oncancel = e => { e.preventDefault(); keepJump(); };
 $('undo').onclick = () => { $('jump').close(); show(undoPage); };
-$('prev').onclick = () => show(target(-1));
-$('next').onclick = () => show(target(1));
-$('retry').onclick = () => show(page);
+$('prev').onclick = () => show(target(-1),true);
+$('next').onclick = () => show(target(1),true);
+$('retry').onclick = () => show(page,true);
 $('scale').onclick = () => { fit = !(spread || fit); spread = false; show(page); };
 $('spread').onclick = () => { spread = !spread; show(page); };
 bar.oninput = () => $('counter').textContent = label(chapter.start + Number(bar.value) - 1);
-bar.onchange = () => show(chapter.start + Number(bar.value) - 1);
+bar.onchange = () => show(chapter.start + Number(bar.value) - 1,true);
 pages.addEventListener('touchstart',e => {
  start = e.touches.length === 1 ? e.touches[0] : null;
 },{passive:true});
@@ -434,16 +596,16 @@ pages.addEventListener('touchend',e => {
  const dx = e.changedTouches[0].clientX-start.clientX, dy = e.changedTouches[0].clientY-start.clientY;
  start = null;
  if (window.visualViewport && window.visualViewport.scale > 1.02) return;
- if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy)*1.7) show(target(dx < 0 ? 1 : -1));
+ if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy)*1.7) show(target(dx < 0 ? 1 : -1),true);
 },{passive:true});
 pages.onclick = () => { app.classList.toggle('clean'); $('hint').hidden = true; };
 document.addEventListener('keydown',e => {
- if (app.hidden || e.altKey || e.ctrlKey || e.metaKey || $('jump').open) return;
+ if (app.hidden || e.altKey || e.ctrlKey || e.metaKey || $('jump').open || $('merge').open) return;
  if (!$('shade').hidden) { if (e.key === 'Escape') $('shade').hidden = true; return; }
  if (e.target === bar) return;
  const k = e.key.toLowerCase();
  const dir = k === 'arrowright' || k === 'd' ? 1 : k === 'arrowleft' || k === 'a' ? -1 : 0;
- if (dir) { e.preventDefault(); if (!e.repeat) show(target(dir)); }
+ if (dir) { e.preventDefault(); if (!e.repeat) show(target(dir),true); }
 });
 if (token) connect();
 </script>

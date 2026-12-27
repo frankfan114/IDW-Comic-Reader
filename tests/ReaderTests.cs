@@ -36,11 +36,18 @@ static class ReaderTests
               !local.Contains(IPAddress.Parse("192.168.126.8")) && !local.Contains(IPAddress.Loopback), "only selected subnet");
         var loop = new TabletNetwork(IPAddress.Loopback, IPAddress.Parse("255.0.0.0"), "Test");
         int pos = 0;
-        using (var server = new TabletServer(loop, book, () => pos, 0))
+        using (var server = new TabletServer(loop, book, pos, 0))
         {
-            byte[] Get(string path, int status, string token = null, string pin = null, string origin = null)
+            byte[] Get(string path, int status, string token = null, string pin = null, string origin = null, int? page = null, long revision = 0)
             {
                 var req = WebRequest.CreateHttp(server.Url + path);
+                if (page.HasValue)
+                {
+                    req.Method = "POST";
+                    req.ContentLength = 0;
+                    req.Headers["X-Reader-Page"] = page.Value.ToString();
+                    req.Headers["X-Reader-Revision"] = revision.ToString();
+                }
                 req.Proxy = null;
                 req.Timeout = 6000;
                 if (pin != null) req.Headers["X-Pair-Code"] = pin;
@@ -74,7 +81,22 @@ static class ReaderTests
             Check(catalog.Contains(book.Parts[0].Title) && !catalog.Contains("IDWComicReader-Test-") &&
                   !catalog.Contains("archive.cbz") && !catalog.Contains("1.png"), "no source paths");
             pos = 1;
+            server.Publish(pos);
             Check(Text(Get("position", 200, token)) == "1", "read current PC position");
+            Get("sync", 401);
+            Get("sync", 401, page: 0);
+            Get("sync", 403, token, origin: "http://example.invalid", page: 2, revision: 1);
+            Get("sync", 400, token, page: -1, revision: 1);
+            Get("sync", 400, token, page: book.Count, revision: 1);
+            Get("book", 400, token, page: 2, revision: 1);
+            Check(Text(Get("sync", 200, token)) == "{\"page\":1,\"revision\":1}", "PC to tablet");
+            Check(Text(Get("sync", 200, token, page: 5, revision: 1)) == "{\"page\":5,\"revision\":2}", "tablet to PC");
+            Get("sync", 200, token, page: 5, revision: 2);
+            Get("sync", 200, token, page: 0, revision: 2);
+            Check(Text(Get("sync", 409, token, page: 3, revision: 2)) == "{\"page\":0,\"revision\":3}", "reject stale after rewind");
+            server.Publish(4);
+            Get("sync", 409, token, page: 2, revision: 3);
+            Check(Text(Get("position", 200, token)) == "4", "desktop turn wins against stale browser");
             foreach (var path in new[] { "preview/-1", "preview/6", "preview/0?file=1", "page/-1", "page/6", "page/test.jpg", "page/0?file=1", "library.xml" })
                 Get(path, 404, token);
             foreach (int index in new[] { 0, 4 })
@@ -90,7 +112,7 @@ static class ReaderTests
             Get("pair", 429, pin: server.Pin);
             Get("book", 200, token);
             server.Dispose();
-            using (var next = new TabletServer(loop, book, () => pos, new Uri(server.Url).Port))
+            using (var next = new TabletServer(loop, book, pos, new Uri(server.Url).Port))
                 Check(next.QrUrl != server.QrUrl, "stop, release port and renew key");
         }
         Console.WriteLine("Verified tablet pairing, subnet, origin, page bounds, folder/CBZ images and session renewal");
@@ -204,7 +226,7 @@ static class ReaderTests
             index = part.End + 1;
         }
         Check(index == b.Count, "last page");
-        using (var server = new TabletServer(new TabletNetwork(IPAddress.Loopback, IPAddress.Parse("255.0.0.0"), "test"), b, () => 0, 0))
+        using (var server = new TabletServer(new TabletNetwork(IPAddress.Loopback, IPAddress.Parse("255.0.0.0"), "test"), b, 0, 0))
         using (var client = new WebClient { Proxy = null })
         {
             client.Headers["Authorization"] = "Bearer " + server.QrUrl.Split('#')[1];

@@ -57,7 +57,7 @@ sealed class TabletNetwork
     }
 }
 
-// One read-only snapshot. Requests address pages by index only, never by path.
+// Book content is read-only. Only the shared page index can change.
 // Bind to a single adapter without reserving a system-wide HTTP namespace.
 sealed class TabletServer : IDisposable
 {
@@ -67,7 +67,6 @@ sealed class TabletServer : IDisposable
     readonly HashSet<TcpClient> clients = new HashSet<TcpClient>();
     readonly SemaphoreSlim renders = new SemaphoreSlim(2);
     readonly PageRef[] pages;
-    readonly Func<int> position;
     readonly byte[] html, catalog;
     readonly string host;
     readonly string token = Convert.ToBase64String(RandomBytes(16)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
@@ -84,10 +83,54 @@ sealed class TabletServer : IDisposable
         return result;
     }
 
-    public TabletServer(TabletNetwork network, Book book, Func<int> position, int port = DefaultPort)
+    // Updates are conditional on the revision last seen by this browser.
+    // A delayed packet or a tab waking up cannot replace a newer bookmark.
+    readonly object progressLock = new object();
+    readonly Func<TabletServer, int, long, bool> changePage;
+    int position;
+    long revision;
+
+    public bool Publish(int page, long? expected = null)
+    {
+        lock (progressLock)
+        {
+            if (stopped || page < 0 || page >= pages.Length || (expected.HasValue && expected != revision)) return false;
+            if (position != page)
+            {
+                position = page;
+                revision++;
+            }
+            return true;
+        }
+    }
+
+    byte[] Progress(bool legacy = false)
+    {
+        lock (progressLock)
+        {
+            var page = position.ToString(CultureInfo.InvariantCulture);
+            return Encoding.ASCII.GetBytes(legacy ? page : "{\"page\":" + page +
+                ",\"revision\":" + revision.ToString(CultureInfo.InvariantCulture) + "}");
+        }
+    }
+
+    void Move(NetworkStream stream, Dictionary<string, string> headers)
+    {
+        if (!headers.TryGetValue("X-Reader-Page", out var rawPage) ||
+            !int.TryParse(rawPage, NumberStyles.None, CultureInfo.InvariantCulture, out int page) || page < 0 || page >= pages.Length ||
+            !headers.TryGetValue("X-Reader-Revision", out var rawRevision) ||
+            !long.TryParse(rawRevision, NumberStyles.None, CultureInfo.InvariantCulture, out long expected))
+        { Reply(stream, "400 Bad Request"); return; }
+        bool accepted = changePage == null ? Publish(page, expected) : changePage(this, page, expected);
+        Reply(stream, accepted ? "200 OK" : "409 Conflict", "application/json", Progress());
+    }
+
+    public TabletServer(TabletNetwork network, Book book, int position, int port = DefaultPort,
+        Func<TabletServer, int, long, bool> changePage = null)
     {
         this.network = network;
         this.position = position;
+        this.changePage = changePage;
         pages = book.Pages.ToArray();
         using (var htmlFile = Assembly.GetExecutingAssembly().GetManifestResourceStream("Tablet.html"))
         using (var input = new StreamReader(htmlFile))
@@ -156,7 +199,7 @@ sealed class TabletServer : IDisposable
 
     static string[] Headers(NetworkStream stream)
     {
-        // One bounded GET per connection, no request body or pipelining.
+        // One bounded request per connection, no request body or pipelining.
         var buffer = new byte[8192];
         int total = 0;
         var watch = System.Diagnostics.Stopwatch.StartNew();
@@ -190,7 +233,7 @@ sealed class TabletServer : IDisposable
                 var lines = Headers(stream);
                 if (lines == null || stopped) return;
                 var request = lines[0].Split(' ');
-                if (request.Length != 3 || request[0] != "GET" || request[2] != "HTTP/1.1")
+                if (request.Length != 3 || (request[0] != "GET" && !(request[0] == "POST" && request[1] == "/sync")) || request[2] != "HTTP/1.1")
                 { Reply(stream, "400 Bad Request"); return; }
                 var headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
                 foreach (string line in lines.Skip(1))
@@ -204,6 +247,9 @@ sealed class TabletServer : IDisposable
                 if (!headers.TryGetValue("Host", out var name) || name != host ||
                     headers.TryGetValue("Origin", out var origin) && origin != "http://" + host)
                 { Reply(stream, "403 Forbidden"); return; }
+                if (headers.ContainsKey("Transfer-Encoding") ||
+                    (headers.TryGetValue("Content-Length", out var length) && length != "0"))
+                { Reply(stream, "400 Bad Request"); return; }
                 string path = request[1];
                 if (path == "/") { Reply(stream, "200 OK", "text/html; charset=utf-8", html); return; }
                 if (path == "/pair")
@@ -216,9 +262,11 @@ sealed class TabletServer : IDisposable
                 if (!headers.TryGetValue("Authorization", out var auth) || auth != "Bearer " + token)
                 { Reply(stream, "401 Unauthorized"); return; }
                 bool preview = path.StartsWith("/preview/", StringComparison.Ordinal);
-                if (path == "/book") Reply(stream, "200 OK", "application/json; charset=utf-8", catalog);
+                if (path == "/sync" && request[0] == "POST") Move(stream, headers);
+                else if (path == "/sync") Reply(stream, "200 OK", "application/json", Progress());
+                else if (path == "/book") Reply(stream, "200 OK", "application/json; charset=utf-8", catalog);
                 else if (path == "/position")
-                    Reply(stream, "200 OK", "application/json", Encoding.ASCII.GetBytes(position().ToString(CultureInfo.InvariantCulture)));
+                    Reply(stream, "200 OK", "application/json", Progress(true));
                 else if ((preview || path.StartsWith("/page/", StringComparison.Ordinal)) &&
                     int.TryParse(path.Substring(preview ? 9 : 6), NumberStyles.None, CultureInfo.InvariantCulture, out int page) &&
                     page >= 0 && page < pages.Length)
@@ -243,6 +291,7 @@ sealed class TabletServer : IDisposable
                 else Reply(stream, "404 Not Found");
             }
         }
+        catch (OperationCanceledException) { }
         catch (IOException) { }
         catch (SocketException) { }
         catch (InvalidOperationException) { }

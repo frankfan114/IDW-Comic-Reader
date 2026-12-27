@@ -409,7 +409,7 @@ partial class Reader
             return a;
         return cache[i] = b.Pages[i].Load();
     }
-    void Go(int i)
+    void Go(int i, bool remote = false, bool tentative = false)
     {
         if (book == null || pendingJump.HasValue)
             return;
@@ -418,13 +418,16 @@ partial class Reader
             Say(i < 0 ? "已经是第一页" : "已经读到最后一页");
             return;
         }
-        view.Focusable = true;
-        view.Focus();
+        if (!remote)
+        {
+            view.Focusable = true;
+            view.Focus();
+            if (sidebar) SetSidebar(false);
+        }
         HideLens();
-        if (sidebar)
-            SetSidebar(false);
         int old = part;
         pos = i;
+        if (!tentative && !remote) tablet?.Publish(i);
         part = book.Parts.FindIndex(x => i >= x.Start && i <= x.End);
         Section a = book.Parts[part];
         if (old != part)

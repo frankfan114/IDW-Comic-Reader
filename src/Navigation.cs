@@ -242,7 +242,7 @@ partial class Reader
         if (large) Save();
         if (!returning) trail.Push(origin);
         previous.Clear();
-        Go(target);
+        Go(target, tentative: large);
         if (!large) return;
 
         pendingJump = (origin, returning);
@@ -274,6 +274,7 @@ partial class Reader
         else
         {
             view.Focus();
+            tablet?.Publish(pos);
             Save();
             ResumeLens();
         }

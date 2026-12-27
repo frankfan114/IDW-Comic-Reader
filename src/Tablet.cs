@@ -2,7 +2,6 @@ using System;
 using System.Linq;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
-using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -10,7 +9,7 @@ using System.Windows.Input;
 partial class Reader
 {
     volatile TabletServer tablet;
-    bool tabletVisible;
+    bool tabletVisible, closing;
     string shareOnce;
     ComboBox Adapters => Find<ComboBox>("TabletAdapter");
 
@@ -35,6 +34,7 @@ partial class Reader
             }
             catch { Txt("TabletState").Text = "请手动输入地址"; }
         });
+        w.Closing += (s, e) => closing = true;
         w.Closed += (s, e) => { tabletVisible = false; StopTablet(); };
     }
 
@@ -63,7 +63,7 @@ partial class Reader
             Find<Image>("TabletQR").Source = PairingQr.Draw(tablet.QrUrl);
             Txt("TabletUrl").Text = tablet.Url;
             Txt("TabletPin").Text = tablet.Pin.Insert(4, " ");
-            Txt("TabletNote").Text = "平板请连接同一局域网。关闭此窗口后仍可阅读，请保持电脑唤醒。换书、退出或停止共享后，配对码失效。";
+            Txt("TabletNote").Text = "电脑和平板双向同步阅读进度。可关闭此窗口，请保持电脑唤醒。换书、退出或停止共享后，配对码失效。";
             return;
         }
         try { Adapters.ItemsSource = TabletNetwork.Available().ToArray(); }
@@ -72,7 +72,7 @@ partial class Reader
         toggle.IsEnabled = book?.Count > 0 && Adapters.SelectedItem != null;
         Txt("TabletNote").Text = !(book?.Count > 0) ? "请先打开有可读页面的漫画或书库。" :
             Adapters.SelectedItem == null ? "未找到局域网地址。请连接 Wi-Fi 后重新打开此窗口。" :
-            "平板无需安装软件。开启后，用相机扫码或在浏览器输入地址和配对码。";
+            "配对后共用阅读进度，平板翻页时电脑也会跟着翻页。";
     }
     void CloseTablet()
     {
@@ -87,7 +87,7 @@ partial class Reader
         if (tablet != null || !(book?.Count > 0) || !(Adapters.SelectedItem is TabletNetwork nic)) return;
         try
         {
-            tablet = new TabletServer(nic, book, () => Volatile.Read(ref pos));
+            tablet = new TabletServer(nic, book, pos, changePage: MoveFromTablet);
             NetworkChange.NetworkAddressChanged += TabletNetworkChanged;
             Btn("TabletSide").Content = "●  平板共享中";
             Btn("TabletTop").Content = "●  共享中";
@@ -98,6 +98,21 @@ partial class Reader
             StopTablet();
             Txt("TabletNote").Text = error is SocketException ? "无法监听所选地址，请检查网络或端口 8765 是否被占用。" : "启动失败，请重新打开平板阅读。";
         }
+    }
+    bool MoveFromTablet(TabletServer sender, int target, long expected)
+    {
+        if (w.Dispatcher.HasShutdownStarted) return false;
+        return w.Dispatcher.Invoke(() =>
+        {
+            if (closing || busy || tablet != sender || pendingJump.HasValue || !sender.Publish(target, expected))
+                return false;
+            if (target != pos)
+            {
+                previous.Clear();
+                Go(target, remote: true);
+            }
+            return true;
+        });
     }
     void TabletNetworkChanged(object sender, EventArgs e)
     {
