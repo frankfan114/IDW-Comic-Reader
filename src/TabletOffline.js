@@ -89,6 +89,9 @@ function drawShelf() {
  if (!s || !book) return;
  const total = s.count, n = s.saved.size, pct = Math.floor(n*100/total);
  const done = n === total;
+ $('transferBox').hidden = portable;
+ $('transfer').disabled = s.active || s.erasing;
+ if (!portable && s.active) $('transferNote').textContent = '想关掉 Safari 后也能读？先暂停下载，再点「转入离线版」。';
  $('downloads').classList.toggle('done',done);
  $('downloads').textContent = done ? '✓ 已下载' : s.active ? '↓ '+pct+'%' : n ? '↓ 续传' : '↓ 下载';
  $('offlineSummary').textContent = !s.ready ? '查看状态' : done ? '✓ 已全部下载' :
@@ -111,6 +114,7 @@ function drawShelf() {
  $('saveIssue').disabled = s.erasing || completePart(chapter);
  $('saveIssue').textContent = completePart(chapter) ? '本章已下载' : '只下载当前章节';
  $('eraseShelf').disabled = !s.ready || s.active || s.erasing;
+ if (portable) portableStatus(s,done);
 }
 function refreshDownloads() {
  drawShelf();
@@ -122,8 +126,8 @@ async function savePage(s,n,signal) {
  signal.addEventListener('abort',stop);
  const timeout = setTimeout(stop,60000);
  try {
-  const response = await api('/page/'+n,null,controller.signal);
-  const bytes = await response.arrayBuffer();
+  const bytes = portable ? await receivePage(n,controller.signal) :
+   await (await api('/page/'+n,null,controller.signal)).arrayBuffer();
   if (signal.aborted || s !== shelf) return;
   const b = new Uint8Array(bytes);
   if (b.length < 4 || b[0] !== 255 || b[1] !== 216 || b[b.length-2] !== 255 || b[b.length-1] !== 217)
@@ -134,6 +138,7 @@ async function savePage(s,n,signal) {
   });
   s.bytes += bytes.byteLength - (s.saved.get(n) || 0);
   s.saved.set(n,bytes.byteLength);
+  if (portable && page===n && !$('problem').hidden) show(n,true);
   drawShelf();
  } finally {
   clearTimeout(timeout);
@@ -142,7 +147,7 @@ async function savePage(s,n,signal) {
 }
 async function download(onlyChapter) {
  const s = shelf;
- if (!s?.ready || s.active || s.erasing || !chapter) return;
+ if (!s?.ready || s.active || s.erasing || !chapter || (portable && !transferPort)) return;
  const first = chapter.start;
  const total = onlyChapter ? chapter.end-first+1 : s.count;
  const cancel = s.cancel = new AbortController();
@@ -186,7 +191,8 @@ async function download(onlyChapter) {
    s.active = false;
    s.cancel = null;
    refreshDownloads();
-   if (s.saved.size === s.count) hint('全部漫画已下载 · 离线时请保留此标签页');
+   if (portable) finishImport(s);
+   else if (s.saved.size === s.count) hint('全部漫画已下载 · 离线时请保留此标签页');
   }
  }
 }
@@ -221,4 +227,74 @@ $('eraseShelf').onclick = async () => {
   s.note='本机离线页已移除。';
  } catch { s.note='未能移除离线页，请稍后重试。'; }
  finally { s.erasing=false; refreshDownloads(); }
+};
+
+// LAN transfer. Only the tab opened by this button may claim the channel.
+// Keep the LAN credential and all file paths on this side of the bridge.
+const portableReader = 'https://frankfan114.github.io/IDW-Comic-Reader/';
+let endTransfer = null;
+$('transfer').onclick = () => {
+ if (!book || shelf?.active) return;
+ endTransfer?.();
+ const source = book;
+ const target = new URL(portableReader);
+ const nonce = Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,'0')).join('');
+ target.hash = 'receive='+nonce;
+ const child = window.open(target.href,'_blank');
+ const note = $('transferNote');
+ if (!child) { note.textContent = '请允许弹出窗口后再点一次。'; return; }
+ note.textContent = '在新标签页确认导入。传输结束前请保留这两个标签页。';
+ let channel, busy = 0;
+ const controller = new AbortController();
+ const stop = () => {
+  clearInterval(watch);
+  clearInterval(hello);
+  controller.abort();
+  window.removeEventListener('message',ready);
+  channel?.close();
+  endTransfer = null;
+ };
+ const ready = event => {
+  if (event.origin !== target.origin || event.source !== child ||
+      event.data?.ready !== nonce || source !== book) return;
+  window.removeEventListener('message',ready);
+  clearInterval(hello);
+  const {port1,port2} = new MessageChannel();
+  channel = port1;
+  port1.onmessage = async ({data}) => {
+   if (data?.done) {
+    note.textContent = '离线版已收到整套书库。请在新页面收藏离线版网址。';
+    stop();
+    return;
+   }
+   const {n,request} = data || {};
+   if (!Number.isSafeInteger(n) || n<0 || n>=source.count || !Number.isSafeInteger(request) ||
+       source!==book || busy>=4 || controller.signal.aborted) return;
+   busy++;
+   try {
+    const blob = stored(n) && await offlinePage(n);
+    const bytes = blob ? await blob.arrayBuffer() :
+     await (await api('/page/'+n,null,controller.signal)).arrayBuffer();
+    if (book===source && !controller.signal.aborted) port1.postMessage({request,n,bytes},[bytes]);
+   } catch(e) {
+    port1.postMessage({request,n,error:e.message==='auth'?'auth':'read'});
+   } finally { busy--; }
+  };
+  child.postMessage({nonce,library:{...source,position:page}},target.origin,[port2]);
+ };
+ let retries=0;
+ const hello = setInterval(()=>{
+  if (++retries>100) {
+   note.textContent='离线版未响应。请确认两个标签页都在同一浏览器后重试。';
+   stop();
+  } else child.postMessage({hello:true,nonce},target.origin);
+ },300);
+ const watch = setInterval(()=>{
+  if (child.closed || source!==book) {
+   note.textContent = '传输结束。重新打开离线版可接着导入。';
+   stop();
+  }
+ },2500);
+ endTransfer = stop;
+ window.addEventListener('message',ready);
 };

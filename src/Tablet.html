@@ -6,6 +6,7 @@
 <meta name="color-scheme" content="light dark">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>IDW漫画阅读器</title>
+<!-- Offline head -->
 <link rel="icon" href="data:,">
 <style>
 :root{--base:#e2e9f0;--panel:#f7fbff;--ink:#142a40;--muted:#506982;--rule:#c3d1de;--chip:#e3f1fc;--blue:#006398;--on:#fff;--red:#c72942;--shadow:#162a4230;--line:#7890a126}
@@ -75,6 +76,9 @@ dialog .row{justify-content:flex-end;padding:0}
 #pc{font-size:13px;color:var(--muted)}
 @media(max-width:540px){#downloads{display:none}}
 .forget{font-size:13px;color:var(--muted);min-height:38px;border-bottom:1px solid var(--rule);border-radius:0}
+#transferBox{padding:10px 12px 14px}
+#transfer{width:100%;min-height:46px}
+#transferNote{margin:9px 0 0;font-size:14px;line-height:1.55}
 #shelfOpen{margin:7px 14px 0;display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left}
 #offlineSummary{font-size:13px;font-weight:500;overflow:hidden;text-overflow:ellipsis}
 #offline{width:min(94%,440px);max-width:440px;padding:15px;max-height:90vh;max-height:90dvh;overflow:auto}
@@ -135,6 +139,10 @@ dialog .row{justify-content:flex-end;padding:0}
  </div>
  <dialog id="offline" aria-labelledby="offlineTitle">
   <div class="row"><b id="offlineTitle">离线书库</b><button id="offlineClose" aria-label="关闭">关闭 ×</button></div>
+  <div id="transferBox">
+   <button id="transfer" class="primary">转入离线版 ↗</button>
+   <p id="transferNote">想关掉 Safari 后也能读？在新标签页接收书库。已有页面从本机复制，缺页从电脑读取，无需先点下载全部。</p>
+  </div>
   <div class="shelf">
    <small id="shelfName"></small>
    <h2 id="shelfState" aria-live="polite">正在检查下载…</h2>
@@ -158,8 +166,9 @@ const $ = id => document.getElementById(id);
 const pages = $('pages'), app = $('app'), bar = $('progress');
 const read = (kind,key) => { try { return window[kind].getItem(key); } catch { return null; } };
 const store = (kind,key,value) => { try { window[kind].setItem(key,value); } catch {} };
+const portable = false;
 let scan = location.hash.slice(1), token = read('sessionStorage','idw.session') || '', hintDevice = '';
-if (location.hash) history.replaceState(null,'','/');
+if (location.hash) history.replaceState(null,'',location.pathname);
 let book, parts, chapter, page, width = 1, gen = 0, undoPage, hintTimer, tab, follow, key;
 let fit = false, spread = false, start;
 const serial = (a,b) => a.serial - b.serial || a.start - b.start;
@@ -202,6 +211,7 @@ function loadPage(n,cache=frames) {
    const path = cache === previews ? '/preview/' : '/page/';
    const local = cache === frames && stored(n) ? await offlinePage(n) : null;
    if (abort.signal.aborted) throw new Error('cancelled');
+   if (portable && !local) throw new Error('missing');
    const blob = local || await (await api(path+n,null,abort.signal)).blob();
    if (abort.signal.aborted) throw new Error('cancelled');
    const image = new Image();
@@ -245,6 +255,7 @@ function saveMode() {
  show(page);
 }
 function disconnect(note) {
+ endTransfer?.();
  unmountShelf();
  page = undefined;
  gen++;
@@ -263,7 +274,7 @@ function disconnect(note) {
 }
 function failed(e) {
  if (e.message === 'auth') return rejoin();
- const msg = shelf?.saved.size && !stored(page) ? '本页尚未下载。请打开目录选择已下载的章节，或重新连接电脑。' : e.message === 'limit' ? '尝试次数过多，请一分钟后再试。' :
+ const msg = portable ? '这页还未导入。请在目录中选已保存的章节，或从局域网页面继续转入。' : shelf?.saved.size && !stored(page) ? '本页尚未下载。请打开目录选择已下载的章节，或重新连接电脑。' : e.message === 'limit' ? '尝试次数过多，请一分钟后再试。' :
   e.message === 'read' ? '这一页暂时无法读取，请重试或翻页。' : '无法连接电脑。请检查 Wi-Fi，并确认电脑保持唤醒且共享已开启。';
  if (app.hidden) $('message').textContent = msg;
  else { app.classList.remove('clean'); $('error').textContent = msg; $('problem').hidden = false; }
@@ -370,6 +381,7 @@ function nearby(dir,count) {
  return result;
 }
 function pump() {
+ if (portable) return;
  while (book && !document.hidden && warming < 2 && queue.length) {
   const n = queue.shift();
   if (stored(n) || previews.has(n)) continue;
@@ -422,7 +434,7 @@ document.addEventListener('visibilitychange',() => { if (!document.hidden) prelo
 async function firstImage(n) {
  const full = frames.get(n);
  if (full?.image) return full.image;
- if (stored(n)) return loadPage(n);
+ if (portable || stored(n)) return loadPage(n);
  try { return await loadPage(n,previews); }
  catch(e) {
   if (e.message !== 'read') throw e;
@@ -563,7 +575,7 @@ document.addEventListener('keydown',e => {
  const dir = k === 'arrowright' || k === 'd' ? 1 : k === 'arrowleft' || k === 'a' ? -1 : 0;
  if (dir) { e.preventDefault(); if (!e.repeat) show(target(dir),true); }
 });
-connect();
+if (portable) openPortable(); else connect();
 </script>
 </body>
 </html>
