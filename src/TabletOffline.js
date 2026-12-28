@@ -1,6 +1,7 @@
 // Only an explicit tap writes full pages. Both stores are committed together;
 // interrupted transfers leave complete pages that can be reused on the next run.
 let shelf = null;
+let activeWindow = null, completedHere = false;
 function openShelf() {
  return new Promise((resolve,reject) => {
   const request = indexedDB.open('idw.offline',1);
@@ -45,6 +46,7 @@ async function scanShelf(s) {
  s.bytes = Array.from(sizes.values()).reduce((a,b)=>a+b,0);
 }
 function unmountShelf() {
+ completedHere = false;
  const s = shelf;
  shelf = null;
  if (s) { s.cancel?.abort(); s.db?.close(); }
@@ -91,11 +93,20 @@ function drawShelf() {
  const done = n === total;
  $('transferBox').hidden = portable;
  $('transfer').disabled = s.active || s.erasing;
- if (!portable && s.active) $('transferNote').textContent = '想关掉 Safari 后也能读？先暂停下载，再点「转入离线版」。';
- $('downloads').classList.toggle('done',done);
+
+ $('downloads').classList.toggle('done',portable && done);
+ $('downloads').classList.toggle('primary',!portable);
+ $('downloads').classList.toggle('pill',portable);
  $('downloads').textContent = done ? '✓ 已下载' : s.active ? '↓ '+pct+'%' : n ? '↓ 续传' : '↓ 下载';
  $('offlineSummary').textContent = !s.ready ? '查看状态' : done ? '✓ 已全部下载' :
   s.active ? '下载中 '+pct+'%' : n ? n+' 页已下载' : '下载全部 ›';
+ if (!portable) {
+  $('downloads').textContent = activeWindow && !activeWindow.closed ? '打开离线版 ↗' :
+   completedHere ? '✓ 离线版' : '↓ 下载全部';
+  $('downloads').disabled=!!s.erasing;
+  $('offlineSummary').textContent = n ? '本页缓存 '+n+' 页 ›' : '下载管理 ›';
+  $('transfer').textContent = $('downloads').textContent;
+ }
  if (!$('offline').open) return;
  $('shelfName').textContent = book.name+' · '+parts.length+' 节';
  $('shelfState').textContent = !s.ready ? '暂时无法下载' : done ? '已全部下载' :
@@ -115,6 +126,17 @@ function drawShelf() {
  $('saveIssue').textContent = completePart(chapter) ? '本章已下载' : '只下载当前章节';
  $('eraseShelf').disabled = !s.ready || s.active || s.erasing;
  if (portable) portableStatus(s,done);
+ else {
+  $('shelfState').textContent=s.active?'正在缓存本章':n?'本页缓存':'仅缓存本章';
+  $('shelfNote').textContent=s.note || (n?'已有缓存会在下载全部时优先使用。':'仅在当前标签页临时离线阅读。');
+  $('saveAll').hidden=!s.active;
+  $('saveAll').disabled=!s.active;
+  $('saveIssue').textContent=completePart(chapter)?'本章已缓存':'缓存当前章节';
+  $('eraseShelf').hidden=!n;
+  $('eraseShelf').disabled=!!activeWindow || s.active || !!s.erasing;
+  if (!activeWindow) $('transferNote').textContent=s.active?'请先暂停本章缓存。':
+   '自动打开离线阅读器，缺页从电脑下载。'+estimate;
+ }
 }
 function refreshDownloads() {
  drawShelf();
@@ -148,6 +170,8 @@ async function savePage(s,n,signal) {
 async function download(onlyChapter) {
  const s = shelf;
  if (!s?.ready || s.active || s.erasing || !chapter || (portable && !transferPort)) return;
+ // LAN writes only explicitly requested temporary chapters. The standalone reader owns full downloads.
+ if (!portable && !onlyChapter) return;
  const first = chapter.start;
  const total = onlyChapter ? chapter.end-first+1 : s.count;
  const cancel = s.cancel = new AbortController();
@@ -164,6 +188,10 @@ async function download(onlyChapter) {
     try { await savePage(s,n,cancel.signal); break; }
     catch(e) {
      if (cancel.signal.aborted || s !== shelf) return;
+     if (e.message === 'bridge') {
+      s.note='下载中断。请回到电脑提供的地址再点「下载全部」，已保存的页面会跳过。';
+      cancel.abort(); return;
+     }
      if (e.name === 'QuotaExceededError' || e.name === 'InvalidStateError' || e.message === 'auth' ||
          e.name === 'UnknownError' || e.name === 'SecurityError') {
       s.note = e.message === 'auth' ? '共享已重启。连接恢复后点继续下载。' : '浏览器存储不足或不可用。已下载的页面会保留，请检查剩余空间。';
@@ -184,7 +212,7 @@ async function download(onlyChapter) {
   if (s !== shelf) return;
   await scanShelf(s);
   if (!s.note && failures) s.note = failures+' 页暂未下载成功，点继续下载重试。';
-  if (!s.note && !cancel.signal.aborted && onlyChapter) s.note = '本章已下载，可以离线阅读。';
+  if (!s.note && !cancel.signal.aborted && onlyChapter) s.note = '当前标签页已缓存本章。';
  } catch { s.note = '无法核对本机存储。请检查剩余空间并重试。'; }
  finally {
   if (s === shelf) {
@@ -207,8 +235,8 @@ $('downloads').onclick = $('shelfOpen').onclick = async () => {
 };
 $('offlineClose').onclick = () => $('offline').close();
 $('saveAll').onclick = () => {
- if (shelf?.active) { shelf.note='已暂停，点击继续下载即可续传。'; shelf.cancel?.abort(); }
- else download(false);
+ if (shelf?.active) { shelf.note=portable?'已暂停，点继续下载即可续传。':'本章缓存已暂停。'; shelf.cancel?.abort(); }
+ else if (portable) download(false);
 };
 $('saveIssue').onclick = () => download(true);
 $('eraseShelf').onclick = async () => {
@@ -233,17 +261,32 @@ $('eraseShelf').onclick = async () => {
 // Keep the LAN credential and all file paths on this side of the bridge.
 const portableReader = 'https://frankfan114.github.io/IDW-Comic-Reader/';
 let endTransfer = null;
-$('transfer').onclick = () => {
- if (!book || shelf?.active) return;
+$('downloads').onclick = $('transfer').onclick = () => {
+ if (activeWindow && !activeWindow.closed) {
+  activeWindow.focus();
+  hint('请切换到已打开的离线阅读器标签页');
+  return;
+ }
+ if (shelf?.active) {
+  shelf.note='本章临时缓存已暂停。';
+  shelf.cancel?.abort();
+ }
+ if (!book || shelf?.erasing) return;
  endTransfer?.();
  const source = book;
- const target = new URL(portableReader);
+ // Use a fresh entry point outside older workers' cache-first navigation routes.
+ const target = new URL('download.html',portableReader);
  const nonce = Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,'0')).join('');
- target.hash = 'receive='+nonce;
+ target.hash = 'receive='+nonce+'&all=1';
  const child = window.open(target.href,'_blank');
  const note = $('transferNote');
- if (!child) { note.textContent = '请允许弹出窗口后再点一次。'; return; }
- note.textContent = '在新标签页确认导入。传输结束前请保留这两个标签页。';
+ if (!child) {
+  const message='Safari 阻止了新标签页，请允许此地址打开弹窗再点「下载全部」。';
+  note.textContent=message; hint(message); return;
+ }
+ activeWindow=child;
+ drawShelf();
+ note.textContent = '正在自动下载。完成前请保留两个标签页。';
  let channel, busy = 0;
  const controller = new AbortController();
  const stop = () => {
@@ -253,6 +296,8 @@ $('transfer').onclick = () => {
   window.removeEventListener('message',ready);
   channel?.close();
   endTransfer = null;
+  activeWindow = null;
+  drawShelf();
  };
  const ready = event => {
   if (event.origin !== target.origin || event.source !== child ||
@@ -263,8 +308,9 @@ $('transfer').onclick = () => {
   channel = port1;
   port1.onmessage = async ({data}) => {
    if (data?.done) {
-    note.textContent = '离线版已收到整套书库。请在新页面收藏离线版网址。';
+    completedHere=true;
     stop();
+    note.textContent='离线就绪。请收藏新标签页的地址。';
     return;
    }
    const {n,request} = data || {};
@@ -280,19 +326,20 @@ $('transfer').onclick = () => {
     port1.postMessage({request,n,error:e.message==='auth'?'auth':'read'});
    } finally { busy--; }
   };
-  child.postMessage({nonce,library:{...source,position:page}},target.origin,[port2]);
+  child.postMessage({nonce,downloadAll:true,library:{...source,position:page}},target.origin,[port2]);
  };
  let retries=0;
  const hello = setInterval(()=>{
   if (++retries>100) {
-   note.textContent='离线版未响应。请确认两个标签页都在同一浏览器后重试。';
    stop();
+   note.textContent='离线版未响应。请确认两个标签页都在同一浏览器后重试。';
+   hint(note.textContent);
   } else child.postMessage({hello:true,nonce},target.origin);
  },300);
  const watch = setInterval(()=>{
   if (child.closed || source!==book) {
-   note.textContent = '传输结束。重新打开离线版可接着导入。';
    stop();
+   note.textContent='下载已中断，再点「下载全部」即可续传。';
   }
  },2500);
  endTransfer = stop;

@@ -152,6 +152,9 @@ static class ReaderTests
             Get("book", 403, token, origin: "http://example.invalid");
             Get("preview/0", 403, token, origin: "http://example.invalid");
             string catalog = Text(Get("book", 200, token));
+            Check(html.Contains("↓ 下载全部") && html.Contains("downloadAll:true") &&
+                  html.Contains("new URL('download.html',portableReader)") &&
+                  html.Contains("if (!portable && !onlyChapter) return;"), "one-tap download with one full store");
             Check(catalog.Contains("\"edition\":\"") && catalog.Contains("\"sourceBytes\":") &&
                   html.Contains("indexedDB.open") && html.Contains("bookmarkKey()") && !html.Contains("/sync") &&
                   !html.Contains("/* Offline module */"), "offline catalog and client");

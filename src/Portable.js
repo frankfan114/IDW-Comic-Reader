@@ -32,14 +32,15 @@ function validLibrary(data) {
 }
 function portableStatus(s,done) {
  $('offlineTitle').textContent = '本机书库';
+ $('eraseShelf').textContent = '移除此书库的离线页';
  $('saveIssue').hidden = true;
  $('saveAll').hidden = done || !transferPort;
- $('saveAll').textContent = s.active ? '暂停转入' : '继续转入';
+ $('saveAll').textContent = s.active ? '暂停下载' : '继续下载';
  $('shelfState').textContent = done ? (shellReady ? '离线就绪' : '页面已保存') :
-  s.active ? '正在转入 '+Math.floor(s.saved.size*100/s.count)+'%' : '已转入 '+s.saved.size+' 页';
+  s.active ? '正在下载 '+Math.floor(s.saved.size*100/s.count)+'%' : '已下载 '+s.saved.size+' 页';
  $('shelfNote').textContent = s.note || (done ? '全部章节已在这台设备上。' :
-  s.active ? '请让两个标签页保持打开。若暂停，可回到局域网页面重新转入。' :
-  '在原来的局域网页面点「转入离线版」即可补齐缺页。');
+  s.active ? '保存到这台设备。请保持电脑唤醒、Safari 在前台，下载完成前保留两个标签页。' :
+  '回到电脑提供的地址点「下载全部」即可补齐缺页。');
  $('offlineHelp').textContent = shellReady ?
   '把本页加入 Safari 个人收藏。断网后从同一浏览器的收藏打开。清除网站数据会删除书库。' :
   '离线启动尚未就绪，请联网重新打开本网址，检查 Safari 是否允许保存网站数据。';
@@ -103,6 +104,7 @@ async function openPortable() {
  const heading=$('login').querySelector('h1'), intro=$('login').querySelector('p');
  const action=$('importNow'), note=$('message');
  const query=new URLSearchParams(scan), nonce=query.get('receive');
+ const direct=query.get('all')==='1';
  heading.textContent='Safari 离线版';
  intro.textContent='正在检查离线启动组件…';
  let saved=null;
@@ -115,8 +117,8 @@ async function openPortable() {
   if (validLibrary(saved)) {
    try { await enterLibrary(saved,false); } catch(e) { problem(e); }
   } else {
-   intro.textContent='在同一台 iPad 的普通 Safari 里打开电脑提供的局域网地址。点「下载 → 转入离线版」，在新标签页确认接收。';
-   note.textContent=shellReady ? '离线启动已就绪，等待转入书库。' : '请保持联网，允许使用网站数据后重新打开。';
+   intro.textContent='在同一台 iPad 的普通 Safari 里打开电脑提供的局域网地址。点顶部的「下载全部」，自动保存整套书库。';
+   note.textContent=shellReady ? '离线启动已就绪，等待下载书库。' : '请保持联网，允许使用网站数据后重新打开。';
   }
   return;
  }
@@ -134,6 +136,11 @@ async function openPortable() {
   window.removeEventListener('message',hello);
   const incoming=event.data.library, port=event.ports[0];
   const sameEdition=saved?.edition===incoming.edition && saved?.id===incoming.id;
+  // The click in the paired reader authorized this library. Never silently
+  // replace the active catalog when a different source or edition connects.
+  const previous=read('localStorage',manifestKey+'.source');
+  const automatic=direct && event.data.downloadAll===true &&
+   (!saved || (sameEdition && (!previous || previous===event.origin)));
   heading.textContent=incoming.name;
   intro.textContent='来自 '+event.origin+' 的 '+incoming.parts.length+' 节 · '+incoming.count.toLocaleString()+' 页。'+
    (sameEdition?'仅补齐缺页，保留本机进度。':(saved?'接收后会切换当前书库。':'')+
@@ -142,9 +149,8 @@ async function openPortable() {
   checked.then(ok=>{
    shellReady=ok;
    if (!ok) {note.textContent='无法启用离线启动。请使用普通 Safari 窗口，保持联网后从局域网页面重试。';return;}
-   note.textContent='传输期间请保留两个标签页。';
-   action.textContent=sameEdition?'继续转入':'接收并保存到此设备';
-   action.hidden=false;
+   note.textContent='正在准备下载，请保留两个标签页。';
+   action.textContent=saved && !sameEdition?'切换书库并下载':'继续下载';
    action.onclick=async()=>{
     action.disabled=true;
     transferPort=port;
@@ -153,8 +159,16 @@ async function openPortable() {
      if (answer) { waiting.delete(data.request); answer(data); }
     };
     try { navigator.storage?.persist?.().catch(()=>{}); } catch {}
-    try { await enterLibrary(incoming,true); } catch(e) { problem(e); action.disabled=false; }
+    try {
+     await enterLibrary(incoming,true);
+     store('localStorage',manifestKey+'.source',event.origin);
+    } catch(e) { problem(e); action.hidden=false; action.disabled=false; }
    };
+   if (automatic) action.onclick();
+   else {
+    note.textContent=saved ? '来源或书库已改变，请确认后再下载。' : '请确认下载到此设备。';
+    action.hidden=false;
+   }
   });
  };
  window.addEventListener('message',hello);

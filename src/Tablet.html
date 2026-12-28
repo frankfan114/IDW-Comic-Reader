@@ -74,7 +74,7 @@ dialog .row{justify-content:flex-end;padding:0}
 #downloads{font-size:14px;font-variant-numeric:tabular-nums}
 #downloads.done{color:var(--blue)}
 #pc{font-size:13px;color:var(--muted)}
-@media(max-width:540px){#downloads{display:none}}
+@media(max-width:475px){#downloads{font-size:13px;padding:0 7px}#title{min-width:0}}
 .forget{font-size:13px;color:var(--muted);min-height:38px;border-bottom:1px solid var(--rule);border-radius:0}
 #transferBox{padding:10px 12px 14px}
 #transfer{width:100%;min-height:46px}
@@ -100,7 +100,7 @@ dialog .row{justify-content:flex-end;padding:0}
  <form id="login">
   <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="var(--red)" d="M0 2L14 7V30L4 22Z"/><path fill="var(--blue)" d="M18 7L32 2L28 22L18 30Z"/><path fill="var(--panel)" d="M21 9L26 7L24 16L23 14L21 17Z"/></svg>IDW漫画阅读器</div>
   <h1>连接电脑书库</h1>
-  <p>首次使用请用平板扫码或输入电脑上的八位配对码。连接后点「下载」，阅读进度只保存在这台设备。</p>
+  <p>首次使用请用平板扫码或输入电脑上的八位配对码。连接后点「下载全部」，阅读进度只保存在这台设备。</p>
   <label for="pin">配对码</label>
   <input id="pin" inputmode="numeric" pattern="[0-9]{8}" autocomplete="off" maxlength="8" required placeholder="00000000">
   <button class="primary" id="connect" type="submit">开始阅读</button>
@@ -111,7 +111,7 @@ dialog .row{justify-content:flex-end;padding:0}
  <header>
   <button id="menu" class="pill">☰ 目录</button>
   <strong id="title"></strong>
-  <button id="downloads" class="pill" aria-label="离线下载">↓ 下载</button>
+  <button id="downloads" class="primary">↓ 下载全部</button>
   <button id="spread">双页</button>
   <button id="scale" class="pill">整页</button>
  </header>
@@ -128,7 +128,7 @@ dialog .row{justify-content:flex-end;padding:0}
   <aside aria-label="书库目录">
    <div class="row"><b>阅读目录</b><button id="close">关闭 ×</button></div>
    <input type="search" id="search" placeholder="搜索期号、系列或阶段" aria-label="搜索目录">
-   <button id="shelfOpen" class="pill"><span>离线下载</span><span id="offlineSummary">下载全部 ›</span></button>
+   <button id="shelfOpen" class="pill"><span>离线书库</span><span id="offlineSummary">下载管理 ›</span></button>
    <div class="row tabs">
     <button id="all">全部</button><button id="series">同系列</button><button id="peers">同期故事</button>
    </div>
@@ -140,8 +140,8 @@ dialog .row{justify-content:flex-end;padding:0}
  <dialog id="offline" aria-labelledby="offlineTitle">
   <div class="row"><b id="offlineTitle">离线书库</b><button id="offlineClose" aria-label="关闭">关闭 ×</button></div>
   <div id="transferBox">
-   <button id="transfer" class="primary">转入离线版 ↗</button>
-   <p id="transferNote">想关掉 Safari 后也能读？在新标签页接收书库。已有页面从本机复制，缺页从电脑读取，无需先点下载全部。</p>
+   <button id="transfer" class="primary">↓ 下载全部</button>
+   <p id="transferNote">自动打开离线阅读器，从当前章节开始，已下载的页会跳过。</p>
   </div>
   <div class="shelf">
    <small id="shelfName"></small>
@@ -152,8 +152,8 @@ dialog .row{justify-content:flex-end;padding:0}
    <button id="saveAll" class="primary" disabled>下载全部</button>
    <button id="saveIssue" class="pill" disabled>只下载当前章节</button>
   </div>
-  <p class="offlineHelp">下载时保持电脑唤醒，Safari 留在前台。完成后可关闭电脑。离线时保留此标签页，勿刷新。若系统重载页面，需重新连接电脑。清除网站数据会移除离线页和进度。</p>
-  <button id="eraseShelf" disabled>移除此书库的离线页</button>
+  <p class="offlineHelp">仅缓存本章时，需要保留当前标签页。要关掉 Safari 后继续读，请点「下载全部」。</p>
+  <button id="eraseShelf" disabled>清除此地址的本机缓存</button>
  </dialog>
  <dialog id="jump">
   <h2>要回到跳转前的位置吗？</h2><p id="origin"></p>
@@ -274,7 +274,7 @@ function disconnect(note) {
 }
 function failed(e) {
  if (e.message === 'auth') return rejoin();
- const msg = portable ? '这页还未导入。请在目录中选已保存的章节，或从局域网页面继续转入。' : shelf?.saved.size && !stored(page) ? '本页尚未下载。请打开目录选择已下载的章节，或重新连接电脑。' : e.message === 'limit' ? '尝试次数过多，请一分钟后再试。' :
+ const msg = portable ? '这页还未导入。请在目录中选已保存的章节，或回到电脑提供的地址点「下载全部」补齐。' : shelf?.saved.size && !stored(page) ? '本页尚未下载。请打开目录选择已下载的章节，或重新连接电脑。' : e.message === 'limit' ? '尝试次数过多，请一分钟后再试。' :
   e.message === 'read' ? '这一页暂时无法读取，请重试或翻页。' : '无法连接电脑。请检查 Wi-Fi，并确认电脑保持唤醒且共享已开启。';
  if (app.hidden) $('message').textContent = msg;
  else { app.classList.remove('clean'); $('error').textContent = msg; $('problem').hidden = false; }

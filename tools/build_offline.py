@@ -1,4 +1,4 @@
-"""Assemble the public Safari reader. Only the two named files are deployable."""
+"""Assemble the public Safari reader. Only the named files are deployable."""
 import hashlib
 from pathlib import Path
 
@@ -44,11 +44,18 @@ def build():
                         "let scan = location.hash.slice(1),")
     assert not any(word in html for word in ('Authorization', '/pair', '/device/', 'idw.session'))
     assert 'window.open(' not in html and 'const portable = true;' in html
+    # Older installed workers own index.html. A dedicated landing path lets a
+    # one-tap request reach this client, then restores the canonical bookmark.
+    html = html.replace("if (location.hash) history.replaceState(null,'',location.pathname);",
+                        "if (location.hash || location.pathname.endsWith('/download.html')) "
+                        "history.replaceState(null,'',new URL('./',location.href).pathname);")
+    assert 'downloadAll===true' in html and "new URL('./',location.href).pathname" in html
     page = html.encode('utf-8')
     version = hashlib.sha256(page).hexdigest()
     worker = source('OfflineWorker.js').replace('__SHELL_VERSION__', version)
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / 'index.html').write_bytes(page)
+    (OUT / 'download.html').write_bytes(page)
     (OUT / 'sw.js').write_bytes(worker.encode('utf-8'))
     print(f'Offline reader {version[:12]} built in {OUT}')
 
