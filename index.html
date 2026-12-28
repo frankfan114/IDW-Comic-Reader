@@ -75,7 +75,7 @@ dialog .row{justify-content:flex-end;padding:0}
 #downloads{font-size:14px;font-variant-numeric:tabular-nums}
 #downloads.done{color:var(--blue)}
 #pc{font-size:13px;color:var(--muted)}
-@media(max-width:540px){#downloads{display:none}}
+@media(max-width:475px){#downloads{font-size:13px;padding:0 7px}#title{min-width:0}}
 .forget{font-size:13px;color:var(--muted);min-height:38px;border-bottom:1px solid var(--rule);border-radius:0}
 #transferBox{padding:10px 12px 14px}
 #transfer{width:100%;min-height:46px}
@@ -109,7 +109,7 @@ dialog .row{justify-content:flex-end;padding:0}
  <header>
   <button id="menu" class="pill">☰ 目录</button>
   <strong id="title"></strong>
-  <button id="downloads" class="pill" aria-label="离线下载">↓ 下载</button>
+  <button id="downloads" class="primary">↓ 下载全部</button>
   <button id="spread">双页</button>
   <button id="scale" class="pill">整页</button>
  </header>
@@ -126,7 +126,7 @@ dialog .row{justify-content:flex-end;padding:0}
   <aside aria-label="书库目录">
    <div class="row"><b>阅读目录</b><button id="close">关闭 ×</button></div>
    <input type="search" id="search" placeholder="搜索期号、系列或阶段" aria-label="搜索目录">
-   <button id="shelfOpen" class="pill"><span>离线下载</span><span id="offlineSummary">下载全部 ›</span></button>
+   <button id="shelfOpen" class="pill"><span>离线书库</span><span id="offlineSummary">下载管理 ›</span></button>
    <div class="row tabs">
     <button id="all">全部</button><button id="series">同系列</button><button id="peers">同期故事</button>
    </div>
@@ -138,8 +138,8 @@ dialog .row{justify-content:flex-end;padding:0}
  <dialog id="offline" aria-labelledby="offlineTitle">
   <div class="row"><b id="offlineTitle">离线书库</b><button id="offlineClose" aria-label="关闭">关闭 ×</button></div>
   <div id="transferBox">
-   <button id="transfer" class="primary">转入离线版 ↗</button>
-   <p id="transferNote">想关掉 Safari 后也能读？在新标签页接收书库。已有页面从本机复制，缺页从电脑读取，无需先点下载全部。</p>
+   <button id="transfer" class="primary">↓ 下载全部</button>
+   <p id="transferNote">自动打开离线阅读器，从当前章节开始，已下载的页会跳过。</p>
   </div>
   <div class="shelf">
    <small id="shelfName"></small>
@@ -150,8 +150,8 @@ dialog .row{justify-content:flex-end;padding:0}
    <button id="saveAll" class="primary" disabled>下载全部</button>
    <button id="saveIssue" class="pill" disabled>只下载当前章节</button>
   </div>
-  <p id="offlineHelp" class="offlineHelp">下载时保持电脑唤醒，Safari 留在前台。完成后可关闭电脑。离线时保留此标签页，勿刷新。若系统重载页面，需重新连接电脑。清除网站数据会移除离线页和进度。</p>
-  <button id="eraseShelf" disabled>移除此书库的离线页</button>
+  <p id="offlineHelp" class="offlineHelp">仅缓存本章时，需要保留当前标签页。要关掉 Safari 后继续读，请点「下载全部」。</p>
+  <button id="eraseShelf" disabled>清除此地址的本机缓存</button>
  </dialog>
  <dialog id="jump">
   <h2>要回到跳转前的位置吗？</h2><p id="origin"></p>
@@ -166,7 +166,7 @@ const read = (kind,key) => { try { return window[kind].getItem(key); } catch { r
 const store = (kind,key,value) => { try { window[kind].setItem(key,value); } catch {} };
 const portable = true;
 let scan = location.hash.slice(1), hintDevice = '';
-if (location.hash) history.replaceState(null,'',location.pathname);
+if (location.hash || location.pathname.endsWith('/download.html')) history.replaceState(null,'',new URL('./',location.href).pathname);
 let book, parts, chapter, page, width = 1, gen = 0, undoPage, hintTimer, tab, follow, key;
 let fit = false, spread = false, start;
 const serial = (a,b) => a.serial - b.serial || a.start - b.start;
@@ -175,6 +175,7 @@ const same = section => parts.filter(s => s.series === section.series).sort(seri
 // Only an explicit tap writes full pages. Both stores are committed together;
 // interrupted transfers leave complete pages that can be reused on the next run.
 let shelf = null;
+let activeWindow = null, completedHere = false;
 function openShelf() {
  return new Promise((resolve,reject) => {
   const request = indexedDB.open('idw.offline',1);
@@ -219,6 +220,7 @@ async function scanShelf(s) {
  s.bytes = Array.from(sizes.values()).reduce((a,b)=>a+b,0);
 }
 function unmountShelf() {
+ completedHere = false;
  const s = shelf;
  shelf = null;
  if (s) { s.cancel?.abort(); s.db?.close(); }
@@ -265,11 +267,20 @@ function drawShelf() {
  const done = n === total;
  $('transferBox').hidden = portable;
  $('transfer').disabled = s.active || s.erasing;
- if (!portable && s.active) $('transferNote').textContent = '想关掉 Safari 后也能读？先暂停下载，再点「转入离线版」。';
- $('downloads').classList.toggle('done',done);
+
+ $('downloads').classList.toggle('done',portable && done);
+ $('downloads').classList.toggle('primary',!portable);
+ $('downloads').classList.toggle('pill',portable);
  $('downloads').textContent = done ? '✓ 已下载' : s.active ? '↓ '+pct+'%' : n ? '↓ 续传' : '↓ 下载';
  $('offlineSummary').textContent = !s.ready ? '查看状态' : done ? '✓ 已全部下载' :
   s.active ? '下载中 '+pct+'%' : n ? n+' 页已下载' : '下载全部 ›';
+ if (!portable) {
+  $('downloads').textContent = activeWindow && !activeWindow.closed ? '打开离线版 ↗' :
+   completedHere ? '✓ 离线版' : '↓ 下载全部';
+  $('downloads').disabled=!!s.erasing;
+  $('offlineSummary').textContent = n ? '本页缓存 '+n+' 页 ›' : '下载管理 ›';
+  $('transfer').textContent = $('downloads').textContent;
+ }
  if (!$('offline').open) return;
  $('shelfName').textContent = book.name+' · '+parts.length+' 节';
  $('shelfState').textContent = !s.ready ? '暂时无法下载' : done ? '已全部下载' :
@@ -289,6 +300,17 @@ function drawShelf() {
  $('saveIssue').textContent = completePart(chapter) ? '本章已下载' : '只下载当前章节';
  $('eraseShelf').disabled = !s.ready || s.active || s.erasing;
  if (portable) portableStatus(s,done);
+ else {
+  $('shelfState').textContent=s.active?'正在缓存本章':n?'本页缓存':'仅缓存本章';
+  $('shelfNote').textContent=s.note || (n?'已有缓存会在下载全部时优先使用。':'仅在当前标签页临时离线阅读。');
+  $('saveAll').hidden=!s.active;
+  $('saveAll').disabled=!s.active;
+  $('saveIssue').textContent=completePart(chapter)?'本章已缓存':'缓存当前章节';
+  $('eraseShelf').hidden=!n;
+  $('eraseShelf').disabled=!!activeWindow || s.active || !!s.erasing;
+  if (!activeWindow) $('transferNote').textContent=s.active?'请先暂停本章缓存。':
+   '自动打开离线阅读器，缺页从电脑下载。'+estimate;
+ }
 }
 function refreshDownloads() {
  drawShelf();
@@ -322,6 +344,8 @@ async function savePage(s,n,signal) {
 async function download(onlyChapter) {
  const s = shelf;
  if (!s?.ready || s.active || s.erasing || !chapter || (portable && !transferPort)) return;
+ // LAN writes only explicitly requested temporary chapters. The standalone reader owns full downloads.
+ if (!portable && !onlyChapter) return;
  const first = chapter.start;
  const total = onlyChapter ? chapter.end-first+1 : s.count;
  const cancel = s.cancel = new AbortController();
@@ -338,6 +362,10 @@ async function download(onlyChapter) {
     try { await savePage(s,n,cancel.signal); break; }
     catch(e) {
      if (cancel.signal.aborted || s !== shelf) return;
+     if (e.message === 'bridge') {
+      s.note='下载中断。请回到电脑提供的地址再点「下载全部」，已保存的页面会跳过。';
+      cancel.abort(); return;
+     }
      if (e.name === 'QuotaExceededError' || e.name === 'InvalidStateError' || e.message === 'auth' ||
          e.name === 'UnknownError' || e.name === 'SecurityError') {
       s.note = e.message === 'auth' ? '共享已重启。连接恢复后点继续下载。' : '浏览器存储不足或不可用。已下载的页面会保留，请检查剩余空间。';
@@ -358,7 +386,7 @@ async function download(onlyChapter) {
   if (s !== shelf) return;
   await scanShelf(s);
   if (!s.note && failures) s.note = failures+' 页暂未下载成功，点继续下载重试。';
-  if (!s.note && !cancel.signal.aborted && onlyChapter) s.note = '本章已下载，可以离线阅读。';
+  if (!s.note && !cancel.signal.aborted && onlyChapter) s.note = '当前标签页已缓存本章。';
  } catch { s.note = '无法核对本机存储。请检查剩余空间并重试。'; }
  finally {
   if (s === shelf) {
@@ -381,8 +409,8 @@ $('downloads').onclick = $('shelfOpen').onclick = async () => {
 };
 $('offlineClose').onclick = () => $('offline').close();
 $('saveAll').onclick = () => {
- if (shelf?.active) { shelf.note='已暂停，点击继续下载即可续传。'; shelf.cancel?.abort(); }
- else download(false);
+ if (shelf?.active) { shelf.note=portable?'已暂停，点继续下载即可续传。':'本章缓存已暂停。'; shelf.cancel?.abort(); }
+ else if (portable) download(false);
 };
 $('saveIssue').onclick = () => download(true);
 $('eraseShelf').onclick = async () => {
@@ -437,14 +465,15 @@ function validLibrary(data) {
 }
 function portableStatus(s,done) {
  $('offlineTitle').textContent = '本机书库';
+ $('eraseShelf').textContent = '移除此书库的离线页';
  $('saveIssue').hidden = true;
  $('saveAll').hidden = done || !transferPort;
- $('saveAll').textContent = s.active ? '暂停转入' : '继续转入';
+ $('saveAll').textContent = s.active ? '暂停下载' : '继续下载';
  $('shelfState').textContent = done ? (shellReady ? '离线就绪' : '页面已保存') :
-  s.active ? '正在转入 '+Math.floor(s.saved.size*100/s.count)+'%' : '已转入 '+s.saved.size+' 页';
+  s.active ? '正在下载 '+Math.floor(s.saved.size*100/s.count)+'%' : '已下载 '+s.saved.size+' 页';
  $('shelfNote').textContent = s.note || (done ? '全部章节已在这台设备上。' :
-  s.active ? '请让两个标签页保持打开。若暂停，可回到局域网页面重新转入。' :
-  '在原来的局域网页面点「转入离线版」即可补齐缺页。');
+  s.active ? '保存到这台设备。请保持电脑唤醒、Safari 在前台，下载完成前保留两个标签页。' :
+  '回到电脑提供的地址点「下载全部」即可补齐缺页。');
  $('offlineHelp').textContent = shellReady ?
   '把本页加入 Safari 个人收藏。断网后从同一浏览器的收藏打开。清除网站数据会删除书库。' :
   '离线启动尚未就绪，请联网重新打开本网址，检查 Safari 是否允许保存网站数据。';
@@ -508,6 +537,7 @@ async function openPortable() {
  const heading=$('login').querySelector('h1'), intro=$('login').querySelector('p');
  const action=$('importNow'), note=$('message');
  const query=new URLSearchParams(scan), nonce=query.get('receive');
+ const direct=query.get('all')==='1';
  heading.textContent='Safari 离线版';
  intro.textContent='正在检查离线启动组件…';
  let saved=null;
@@ -520,8 +550,8 @@ async function openPortable() {
   if (validLibrary(saved)) {
    try { await enterLibrary(saved,false); } catch(e) { problem(e); }
   } else {
-   intro.textContent='在同一台 iPad 的普通 Safari 里打开电脑提供的局域网地址。点「下载 → 转入离线版」，在新标签页确认接收。';
-   note.textContent=shellReady ? '离线启动已就绪，等待转入书库。' : '请保持联网，允许使用网站数据后重新打开。';
+   intro.textContent='在同一台 iPad 的普通 Safari 里打开电脑提供的局域网地址。点顶部的「下载全部」，自动保存整套书库。';
+   note.textContent=shellReady ? '离线启动已就绪，等待下载书库。' : '请保持联网，允许使用网站数据后重新打开。';
   }
   return;
  }
@@ -539,6 +569,11 @@ async function openPortable() {
   window.removeEventListener('message',hello);
   const incoming=event.data.library, port=event.ports[0];
   const sameEdition=saved?.edition===incoming.edition && saved?.id===incoming.id;
+  // The click in the paired reader authorized this library. Never silently
+  // replace the active catalog when a different source or edition connects.
+  const previous=read('localStorage',manifestKey+'.source');
+  const automatic=direct && event.data.downloadAll===true &&
+   (!saved || (sameEdition && (!previous || previous===event.origin)));
   heading.textContent=incoming.name;
   intro.textContent='来自 '+event.origin+' 的 '+incoming.parts.length+' 节 · '+incoming.count.toLocaleString()+' 页。'+
    (sameEdition?'仅补齐缺页，保留本机进度。':(saved?'接收后会切换当前书库。':'')+
@@ -547,9 +582,8 @@ async function openPortable() {
   checked.then(ok=>{
    shellReady=ok;
    if (!ok) {note.textContent='无法启用离线启动。请使用普通 Safari 窗口，保持联网后从局域网页面重试。';return;}
-   note.textContent='传输期间请保留两个标签页。';
-   action.textContent=sameEdition?'继续转入':'接收并保存到此设备';
-   action.hidden=false;
+   note.textContent='正在准备下载，请保留两个标签页。';
+   action.textContent=saved && !sameEdition?'切换书库并下载':'继续下载';
    action.onclick=async()=>{
     action.disabled=true;
     transferPort=port;
@@ -558,8 +592,16 @@ async function openPortable() {
      if (answer) { waiting.delete(data.request); answer(data); }
     };
     try { navigator.storage?.persist?.().catch(()=>{}); } catch {}
-    try { await enterLibrary(incoming,true); } catch(e) { problem(e); action.disabled=false; }
+    try {
+     await enterLibrary(incoming,true);
+     store('localStorage',manifestKey+'.source',event.origin);
+    } catch(e) { problem(e); action.hidden=false; action.disabled=false; }
    };
+   if (automatic) action.onclick();
+   else {
+    note.textContent=saved ? '来源或书库已改变，请确认后再下载。' : '请确认下载到此设备。';
+    action.hidden=false;
+   }
   });
  };
  window.addEventListener('message',hello);
@@ -638,7 +680,7 @@ function saveMode() {
 }
 function failed(e) {
 
- const msg = portable ? '这页还未导入。请在目录中选已保存的章节，或从局域网页面继续转入。' : shelf?.saved.size && !stored(page) ? '本页尚未下载。请打开目录选择已下载的章节，或重新连接电脑。' : e.message === 'limit' ? '尝试次数过多，请一分钟后再试。' :
+ const msg = portable ? '这页还未导入。请在目录中选已保存的章节，或回到电脑提供的地址点「下载全部」补齐。' : shelf?.saved.size && !stored(page) ? '本页尚未下载。请打开目录选择已下载的章节，或重新连接电脑。' : e.message === 'limit' ? '尝试次数过多，请一分钟后再试。' :
   e.message === 'read' ? '这一页暂时无法读取，请重试或翻页。' : '无法连接电脑。请检查 Wi-Fi，并确认电脑保持唤醒且共享已开启。';
  if (app.hidden) $('message').textContent = msg;
  else { app.classList.remove('clean'); $('error').textContent = msg; $('problem').hidden = false; }

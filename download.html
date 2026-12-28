@@ -1,0 +1,913 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+
+<title>IDW漫画阅读器 · 离线版</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob: data:; worker-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="data:,">
+<style>
+:root{--base:#e2e9f0;--panel:#f7fbff;--ink:#142a40;--muted:#506982;--rule:#c3d1de;--chip:#e3f1fc;--blue:#006398;--on:#fff;--red:#c72942;--shadow:#162a4230;--line:#7890a126}
+@media(prefers-color-scheme:dark){
+ :root{--base:#090e15;--panel:#141f2b;--ink:#e7f2ff;--muted:#9bb1c6;--rule:#34465b;--chip:#203447;--blue:#6bdcff;--on:#052132;--red:#ff657b;--shadow:#01050a80;--line:#85aaca13}
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+body{margin:0;color:var(--ink);background:var(--base);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif;overflow:hidden}
+button,input{font:inherit;color:inherit;border-radius:9px;min-height:44px;border:1px solid transparent}
+button{cursor:pointer;background:transparent;padding:0 14px;font-weight:600;touch-action:manipulation;white-space:nowrap}
+button:active,button.selected{background:var(--chip);color:var(--blue)}
+button:disabled{opacity:.35}
+input{padding:9px 12px;background:var(--base);border-color:var(--rule);min-width:0}
+:focus-visible{outline:2px solid var(--blue)}
+.primary{background:var(--blue);color:var(--on)}
+.pill{color:var(--blue);background:var(--chip)}
+#pair,#app{height:100vh;height:100dvh;position:relative}
+#pair{overflow:auto;display:grid;place-items:center;padding:24px 16px;background:linear-gradient(120deg,var(--line),transparent 60%),repeating-linear-gradient(135deg,transparent 0 32px,var(--line) 33px,transparent 34px 68px)}
+form{width:min(100%,410px);border-radius:16px;border:1px solid var(--rule);padding:30px;background:var(--panel);box-shadow:0 18px 58px var(--shadow);border-top:4px solid var(--blue)}
+.brand{display:flex;align-items:center;gap:10px;font-weight:750;color:var(--ink);font-size:19px}
+.brand svg{width:32px}
+h1{font-size:26px;margin:24px 0 6px}
+p{margin:0 0 20px;color:var(--muted);font-size:15px}
+form button,form input{width:100%;margin-top:10px;min-height:50px}
+form input{font:600 24px/1.5 ui-monospace,monospace;letter-spacing:5px;text-align:center}
+#message{margin:12px 0 0;color:var(--red)}
+#app{display:flex;flex-direction:column}
+header,footer{display:flex;align-items:center;gap:6px;padding:7px max(10px,env(safe-area-inset-right)) 7px max(10px,env(safe-area-inset-left));background:var(--panel);flex:none}
+header{border-bottom:1px solid var(--rule);padding-top:max(7px,env(safe-area-inset-top))}
+footer{border-top:1px solid var(--rule);padding-bottom:max(7px,env(safe-area-inset-bottom))}
+#title{flex:1;min-width:0;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;font-size:16px;margin:0 5px}
+#pages{flex:1;display:flex;min-height:0;position:relative;overflow:auto;overscroll-behavior:contain;touch-action:pan-y pinch-zoom;-webkit-user-select:none;user-select:none}
+#pages[aria-busy=true]::after{content:"";position:fixed;top:0;left:0;height:3px;width:100%;background:var(--blue);opacity:0;animation:waiting 1s .2s infinite alternate;pointer-events:none}
+@keyframes waiting{from{opacity:.25}to{opacity:.95}}
+#pages img{display:block;width:100%;height:auto;align-self:flex-start;flex:none;pointer-events:none;margin:auto 0}
+#pages.fit img{object-fit:contain;width:100%;height:100%}
+#pages.double img{width:50%;object-position:right center}
+#pages.double img+img{object-position:left center}
+#app.clean header,#app.clean footer{display:none}
+#progress{flex:1;accent-color:var(--blue);min-width:36px;margin:0 4px;padding:0;background:none}
+#counter{font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+#problem{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:var(--panel);border:1px solid var(--rule);padding:20px;border-radius:12px;text-align:center;max-width:90%;width:340px;box-shadow:0 8px 40px var(--shadow)}
+#problem button{margin-top:16px}
+#shade{position:fixed;inset:0;background:#03091299;z-index:2}
+aside{display:flex;flex-direction:column;width:min(440px,100%);height:100%;background:var(--panel);padding-top:env(safe-area-inset-top);padding-left:env(safe-area-inset-left);box-shadow:12px 0 42px var(--shadow)}
+.row{display:flex;align-items:center;gap:5px;padding:8px 13px}
+.row b{flex:1}
+#search{width:calc(100% - 28px);margin:0 14px}
+.tabs button{flex:1;font-size:15px;padding:0 6px}
+#list{overflow:auto;overscroll-behavior:contain;flex:1;border-block:1px solid var(--rule);padding:6px 10px}
+#list button{display:block;width:100%;text-align:left;height:auto;padding:10px 12px;white-space:normal;overflow-wrap:anywhere}
+#list small{display:block;color:var(--muted);font-weight:400;margin-top:3px;font-size:13px}
+#list h3{padding:5px 12px;font-size:14px;color:var(--blue);margin:8px 0 2px}
+#list p{padding:20px 8px;text-align:center}
+#tools{padding-bottom:max(9px,env(safe-area-inset-bottom));justify-content:space-between}
+#tools button{padding:0 9px;font-size:14px;color:var(--blue)}
+#tools #leave{color:var(--red)}
+#hint{position:absolute;left:50%;bottom:max(75px,env(safe-area-inset-bottom));transform:translateX(-50%);width:max-content;max-width:93%;font-size:14px;border-radius:11px;padding:10px 16px;background:var(--panel);color:var(--ink);box-shadow:0 4px 24px var(--shadow);border:1px solid var(--rule);pointer-events:none}
+dialog{background:var(--panel);color:var(--ink);padding:22px;border-radius:13px;border:1px solid var(--rule);max-width:min(93%,390px)}
+dialog::backdrop{background:#03091299}
+dialog h2{font-size:19px;margin:0 0 8px}
+dialog .row{justify-content:flex-end;padding:0}
+@media(max-width:600px){header,footer{gap:2px}button{font-size:14px;padding:0 9px}#title{font-size:14px}#counter{font-size:12px}#progress{margin:0 3px}#hint{font-size:13px}}
+#downloads{font-size:14px;font-variant-numeric:tabular-nums}
+#downloads.done{color:var(--blue)}
+#pc{font-size:13px;color:var(--muted)}
+@media(max-width:475px){#downloads{font-size:13px;padding:0 7px}#title{min-width:0}}
+.forget{font-size:13px;color:var(--muted);min-height:38px;border-bottom:1px solid var(--rule);border-radius:0}
+#transferBox{padding:10px 12px 14px}
+#transfer{width:100%;min-height:46px}
+#transferNote{margin:9px 0 0;font-size:14px;line-height:1.55}
+#shelfOpen{margin:7px 14px 0;display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left}
+#offlineSummary{font-size:13px;font-weight:500;overflow:hidden;text-overflow:ellipsis}
+#offline{width:min(94%,440px);max-width:440px;padding:15px;max-height:90vh;max-height:90dvh;overflow:auto}
+#offline .row{padding:0 2px 10px 8px;font-size:19px}
+.shelf{padding:18px;background:var(--base);border:1px solid var(--rule);border-radius:12px}
+.shelf small,.stats{color:var(--muted);font-size:13px}
+.shelf h2{margin:8px 0 4px;font-size:22px}
+#shelfMeter{width:100%;height:11px;accent-color:var(--blue)}
+.stats{display:flex;justify-content:space-between;gap:8px;font-variant-numeric:tabular-nums}
+.shelf p,.offlineHelp{font-size:14px;line-height:1.65;margin:13px 0 5px;overflow-wrap:anywhere}
+.shelf button{width:100%;margin-top:8px}
+.offlineHelp{margin:14px 8px 4px}
+#eraseShelf{color:var(--red);font-size:14px;width:100%}
+#list .saved small::before{content:"已下载 · ";color:var(--blue)}
+</style>
+</head>
+<body>
+<div id="pair">
+ <form id="login">
+  <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="var(--red)" d="M0 2L14 7V30L4 22Z"/><path fill="var(--blue)" d="M18 7L32 2L28 22L18 30Z"/><path fill="var(--panel)" d="M21 9L26 7L24 16L23 14L21 17Z"/></svg>IDW漫画阅读器</div>
+  <h1>Safari 离线版</h1><p>正在打开本机书库…</p>
+  <button type="button" id="importNow" class="primary" hidden></button>
+  <p id="message" role="status"></p>
+ </form>
+</div>
+<div id="app" hidden>
+ <header>
+  <button id="menu" class="pill">☰ 目录</button>
+  <strong id="title"></strong>
+  <button id="downloads" class="primary">↓ 下载全部</button>
+  <button id="spread">双页</button>
+  <button id="scale" class="pill">整页</button>
+ </header>
+ <main id="pages" aria-label="漫画页面"></main>
+ <footer>
+  <button id="prev" class="pill">‹ 上一页</button>
+  <input type="range" step="1" id="progress" aria-label="本章页码" min="1" value="1">
+  <span id="counter"></span>
+  <button id="next" class="primary">下一页 ›</button>
+ </footer>
+ <div id="hint" hidden role="status"></div>
+ <div id="problem" hidden role="alert"><div id="error"></div><button id="retry" class="pill">重试</button></div>
+ <div id="shade" hidden>
+  <aside aria-label="书库目录">
+   <div class="row"><b>阅读目录</b><button id="close">关闭 ×</button></div>
+   <input type="search" id="search" placeholder="搜索期号、系列或阶段" aria-label="搜索目录">
+   <button id="shelfOpen" class="pill"><span>离线书库</span><span id="offlineSummary">下载管理 ›</span></button>
+   <div class="row tabs">
+    <button id="all">全部</button><button id="series">同系列</button><button id="peers">同期故事</button>
+   </div>
+   <div id="list"></div>
+   <button id="forget" class="forget">解除此浏览器的配对</button>
+   <div id="tools" class="row"><span id="pc">本机进度</span><button id="route">按指南连读</button><button id="leave">断开</button></div>
+  </aside>
+ </div>
+ <dialog id="offline" aria-labelledby="offlineTitle">
+  <div class="row"><b id="offlineTitle">离线书库</b><button id="offlineClose" aria-label="关闭">关闭 ×</button></div>
+  <div id="transferBox">
+   <button id="transfer" class="primary">↓ 下载全部</button>
+   <p id="transferNote">自动打开离线阅读器，从当前章节开始，已下载的页会跳过。</p>
+  </div>
+  <div class="shelf">
+   <small id="shelfName"></small>
+   <h2 id="shelfState" aria-live="polite">正在检查下载…</h2>
+   <progress id="shelfMeter" max="1" value="0"></progress>
+   <div class="stats"><span id="shelfCount"></span><span id="shelfBytes"></span></div>
+   <p id="shelfNote"></p>
+   <button id="saveAll" class="primary" disabled>下载全部</button>
+   <button id="saveIssue" class="pill" disabled>只下载当前章节</button>
+  </div>
+  <p id="offlineHelp" class="offlineHelp">仅缓存本章时，需要保留当前标签页。要关掉 Safari 后继续读，请点「下载全部」。</p>
+  <button id="eraseShelf" disabled>清除此地址的本机缓存</button>
+ </dialog>
+ <dialog id="jump">
+  <h2>要回到跳转前的位置吗？</h2><p id="origin"></p>
+  <div class="row"><button id="undo" class="pill">返回原页</button><button id="keep" class="primary">留在这里</button></div>
+ </dialog>
+</div>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const pages = $('pages'), app = $('app'), bar = $('progress');
+const read = (kind,key) => { try { return window[kind].getItem(key); } catch { return null; } };
+const store = (kind,key,value) => { try { window[kind].setItem(key,value); } catch {} };
+const portable = true;
+let scan = location.hash.slice(1), hintDevice = '';
+if (location.hash || location.pathname.endsWith('/download.html')) history.replaceState(null,'',new URL('./',location.href).pathname);
+let book, parts, chapter, page, width = 1, gen = 0, undoPage, hintTimer, tab, follow, key;
+let fit = false, spread = false, start;
+const serial = (a,b) => a.serial - b.serial || a.start - b.start;
+const same = section => parts.filter(s => s.series === section.series).sort(serial);
+
+// Only an explicit tap writes full pages. Both stores are committed together;
+// interrupted transfers leave complete pages that can be reused on the next run.
+let shelf = null;
+let activeWindow = null, completedHere = false;
+function openShelf() {
+ return new Promise((resolve,reject) => {
+  const request = indexedDB.open('idw.offline',1);
+  const timeout = setTimeout(() => reject(new Error('blocked')),5000);
+  request.onupgradeneeded = () => {
+   request.result.createObjectStore('pages');
+   request.result.createObjectStore('sizes');
+  };
+  request.onerror = () => { clearTimeout(timeout); reject(request.error); };
+  request.onsuccess = () => {
+   clearTimeout(timeout);
+   const db = request.result;
+   db.onversionchange = () => db.close();
+   resolve(db);
+  };
+ });
+}
+function transact(s,stores,mode,run) {
+ return new Promise((resolve,reject) => {
+  const tx = s.db.transaction(stores,mode);
+  let result;
+  tx.oncomplete = () => resolve(result && result.result);
+  tx.onabort = () => reject(tx.error || new Error('storage'));
+  try { result = run(tx); }
+  catch(e) { tx.abort(); reject(e); }
+ });
+}
+function slot(s,n) { return [s.id,s.edition,n]; }
+function pageRange(s) { return IDBKeyRange.bound(slot(s,0),slot(s,s.count-1)); }
+function sizeLabel(bytes) {
+ if (bytes >= 1e9) return (bytes/1e9).toFixed(2)+' GB';
+ return (bytes/1e6).toFixed(1)+' MB';
+}
+async function scanShelf(s) {
+ const sizes = new Map();
+ await transact(s,['sizes'],'readonly',tx => {
+  const table = tx.objectStore('sizes'), range = pageRange(s);
+  const keys = table.getAllKeys(range), lengths = table.getAll(range);
+  lengths.onsuccess = () => keys.result.forEach((k,i) => sizes.set(k[2],lengths.result[i]));
+ });
+ s.saved = sizes;
+ s.bytes = Array.from(sizes.values()).reduce((a,b)=>a+b,0);
+}
+function unmountShelf() {
+ completedHere = false;
+ const s = shelf;
+ shelf = null;
+ if (s) { s.cancel?.abort(); s.db?.close(); }
+ if ($('offline').open) $('offline').close();
+}
+async function mountShelf(data) {
+ unmountShelf();
+ const s = shelf = {id:data.id,edition:data.edition,count:data.count,bytes:0,saved:new Map(),
+  db:null,ready:false,active:false,note:'',failed:false,cancel:null};
+ try {
+  if (!data.edition) throw new Error('library');
+  s.db = await openShelf();
+  if (s !== shelf) { s.db.close(); return; }
+  await scanShelf(s);
+  s.ready = true;
+ } catch(e) {
+  s.note = e.message === 'library' ? '电脑未能核对书库，请检查源文件。' :
+   '无法使用浏览器存储。请使用普通 Safari 标签页并允许保存网站数据。';
+ }
+ drawShelf();
+}
+function stored(n) { return !!shelf?.ready && shelf.saved.has(n); }
+function completePart(part) {
+ if (!part || !shelf?.ready) return false;
+ for (let i=part.start;i<=part.end;i++) if (!stored(i)) return false;
+ return true;
+}
+async function offlinePage(n) {
+ const s = shelf;
+ if (!stored(n)) return null;
+ try {
+  const bytes = await transact(s,['pages'],'readonly',tx=>tx.objectStore('pages').get(slot(s,n)));
+  if (bytes && bytes.byteLength === s.saved.get(n)) return new Blob([bytes],{type:'image/jpeg'});
+  s.bytes -= s.saved.get(n) || 0;
+  s.saved.delete(n);
+  drawShelf();
+ } catch { s.note = '无法读取离线页，请重新连接电脑后继续下载。'; drawShelf(); }
+ return null;
+}
+function drawShelf() {
+ const s = shelf;
+ if (!s || !book) return;
+ const total = s.count, n = s.saved.size, pct = Math.floor(n*100/total);
+ const done = n === total;
+ $('transferBox').hidden = portable;
+ $('transfer').disabled = s.active || s.erasing;
+
+ $('downloads').classList.toggle('done',portable && done);
+ $('downloads').classList.toggle('primary',!portable);
+ $('downloads').classList.toggle('pill',portable);
+ $('downloads').textContent = done ? '✓ 已下载' : s.active ? '↓ '+pct+'%' : n ? '↓ 续传' : '↓ 下载';
+ $('offlineSummary').textContent = !s.ready ? '查看状态' : done ? '✓ 已全部下载' :
+  s.active ? '下载中 '+pct+'%' : n ? n+' 页已下载' : '下载全部 ›';
+ if (!portable) {
+  $('downloads').textContent = activeWindow && !activeWindow.closed ? '打开离线版 ↗' :
+   completedHere ? '✓ 离线版' : '↓ 下载全部';
+  $('downloads').disabled=!!s.erasing;
+  $('offlineSummary').textContent = n ? '本页缓存 '+n+' 页 ›' : '下载管理 ›';
+  $('transfer').textContent = $('downloads').textContent;
+ }
+ if (!$('offline').open) return;
+ $('shelfName').textContent = book.name+' · '+parts.length+' 节';
+ $('shelfState').textContent = !s.ready ? '暂时无法下载' : done ? '已全部下载' :
+  s.active ? '下载中  '+pct+'%' : n ? '已下载  '+pct+'%' : '下载到这台设备';
+ $('shelfMeter').max = total;
+ $('shelfMeter').value = n;
+ $('shelfCount').textContent = n.toLocaleString()+' / '+total.toLocaleString()+' 页';
+ $('shelfBytes').textContent = '已存 '+sizeLabel(s.bytes);
+ const estimate = book.sourceBytes ? '源文件约 '+sizeLabel(book.sourceBytes)+'，请预留额外空间。' : '';
+ $('shelfNote').textContent = s.note || (done ? '所有章节都已保存在本机，可以关闭电脑。阅读进度仅保存在本机。' :
+  s.active ? '可以关闭此面板继续阅读。暂停后可接着下载。' :
+  estimate+'从当前章节开始下载，漫画和进度仅保存在此浏览器。');
+ $('saveAll').disabled = !s.ready || done || s.erasing;
+ $('saveAll').textContent = s.active ? '暂停下载' : done ? '✓ 下载完成' : n ? '继续下载全部' : '下载全部';
+ $('saveIssue').hidden = !s.ready || done || s.active || !chapter;
+ $('saveIssue').disabled = s.erasing || completePart(chapter);
+ $('saveIssue').textContent = completePart(chapter) ? '本章已下载' : '只下载当前章节';
+ $('eraseShelf').disabled = !s.ready || s.active || s.erasing;
+ if (portable) portableStatus(s,done);
+ else {
+  $('shelfState').textContent=s.active?'正在缓存本章':n?'本页缓存':'仅缓存本章';
+  $('shelfNote').textContent=s.note || (n?'已有缓存会在下载全部时优先使用。':'仅在当前标签页临时离线阅读。');
+  $('saveAll').hidden=!s.active;
+  $('saveAll').disabled=!s.active;
+  $('saveIssue').textContent=completePart(chapter)?'本章已缓存':'缓存当前章节';
+  $('eraseShelf').hidden=!n;
+  $('eraseShelf').disabled=!!activeWindow || s.active || !!s.erasing;
+  if (!activeWindow) $('transferNote').textContent=s.active?'请先暂停本章缓存。':
+   '自动打开离线阅读器，缺页从电脑下载。'+estimate;
+ }
+}
+function refreshDownloads() {
+ drawShelf();
+ if (book && !$('shade').hidden && tab) list(tab,false);
+}
+async function savePage(s,n,signal) {
+ const controller = new AbortController();
+ const stop = () => controller.abort();
+ signal.addEventListener('abort',stop);
+ const timeout = setTimeout(stop,60000);
+ try {
+  const bytes = portable ? await receivePage(n,controller.signal) :
+   await (await api('/page/'+n,null,controller.signal)).arrayBuffer();
+  if (signal.aborted || s !== shelf) return;
+  const b = new Uint8Array(bytes);
+  if (b.length < 4 || b[0] !== 255 || b[1] !== 216 || b[b.length-2] !== 255 || b[b.length-1] !== 217)
+   throw new Error('image');
+  await transact(s,['pages','sizes'],'readwrite',tx => {
+   tx.objectStore('pages').put(bytes,slot(s,n));
+   tx.objectStore('sizes').put(bytes.byteLength,slot(s,n));
+  });
+  s.bytes += bytes.byteLength - (s.saved.get(n) || 0);
+  s.saved.set(n,bytes.byteLength);
+  if (portable && page===n && !$('problem').hidden) show(n,true);
+  drawShelf();
+ } finally {
+  clearTimeout(timeout);
+  signal.removeEventListener('abort',stop);
+ }
+}
+async function download(onlyChapter) {
+ const s = shelf;
+ if (!s?.ready || s.active || s.erasing || !chapter || (portable && !transferPort)) return;
+ // LAN writes only explicitly requested temporary chapters. The standalone reader owns full downloads.
+ if (!portable && !onlyChapter) return;
+ const first = chapter.start;
+ const total = onlyChapter ? chapter.end-first+1 : s.count;
+ const cancel = s.cancel = new AbortController();
+ let step = 0, failures = 0;
+ s.active = true;
+ s.note = '';
+ drawShelf();
+ async function worker() {
+  while (!cancel.signal.aborted && s === shelf && step < total) {
+   const n = (first+step++)%s.count;
+   if (s.saved.has(n)) continue;
+   for (let attempt=0;attempt<3;attempt++) {
+    if (cancel.signal.aborted || s !== shelf) return;
+    try { await savePage(s,n,cancel.signal); break; }
+    catch(e) {
+     if (cancel.signal.aborted || s !== shelf) return;
+     if (e.message === 'bridge') {
+      s.note='下载中断。请回到电脑提供的地址再点「下载全部」，已保存的页面会跳过。';
+      cancel.abort(); return;
+     }
+     if (e.name === 'QuotaExceededError' || e.name === 'InvalidStateError' || e.message === 'auth' ||
+         e.name === 'UnknownError' || e.name === 'SecurityError') {
+      s.note = e.message === 'auth' ? '共享已重启。连接恢复后点继续下载。' : '浏览器存储不足或不可用。已下载的页面会保留，请检查剩余空间。';
+      cancel.abort(); return;
+     }
+     if (attempt === 2) {
+      if (e.message === 'read' || e.message === 'image') { failures++; break; }
+      s.note = '连接中断，下载已暂停。连接电脑后点继续下载。';
+      cancel.abort(); return;
+     }
+     await new Promise(resolve=>setTimeout(resolve,600*(attempt+1)));
+    }
+   }
+  }
+ }
+ try {
+  await Promise.all([worker(),worker()]);
+  if (s !== shelf) return;
+  await scanShelf(s);
+  if (!s.note && failures) s.note = failures+' 页暂未下载成功，点继续下载重试。';
+  if (!s.note && !cancel.signal.aborted && onlyChapter) s.note = '当前标签页已缓存本章。';
+ } catch { s.note = '无法核对本机存储。请检查剩余空间并重试。'; }
+ finally {
+  if (s === shelf) {
+   s.active = false;
+   s.cancel = null;
+   refreshDownloads();
+   if (portable) finishImport(s);
+   else if (s.saved.size === s.count) hint('全部漫画已下载 · 离线时请保留此标签页');
+  }
+ }
+}
+$('downloads').onclick = $('shelfOpen').onclick = async () => {
+ $('offline').showModal();
+ drawShelf();
+ const s = shelf;
+ if (s?.ready && !s.active) {
+  try { await scanShelf(s); } catch {}
+  drawShelf();
+ }
+};
+$('offlineClose').onclick = () => $('offline').close();
+$('saveAll').onclick = () => {
+ if (shelf?.active) { shelf.note=portable?'已暂停，点继续下载即可续传。':'本章缓存已暂停。'; shelf.cancel?.abort(); }
+ else if (portable) download(false);
+};
+$('saveIssue').onclick = () => download(true);
+$('eraseShelf').onclick = async () => {
+ const s=shelf;
+ if (!s?.ready || s.active || s.erasing || !confirm('移除这台设备中本书库所有版本的离线页？电脑上的文件和阅读进度不受影响。')) return;
+ s.erasing=true;
+ drawShelf();
+ try {
+  const range = IDBKeyRange.bound([s.id],[s.id,[]]);
+  await transact(s,['pages','sizes'],'readwrite',tx => {
+   tx.objectStore('pages').delete(range);
+   tx.objectStore('sizes').delete(range);
+  });
+  s.saved.clear();
+  s.bytes=0;
+  s.note='本机离线页已移除。';
+ } catch { s.note='未能移除离线页，请稍后重试。'; }
+ finally { s.erasing=false; refreshDownloads(); }
+};
+
+// This file replaces the LAN sender in the standalone site build.
+let transferPort = null, requestSerial = 0, shellReady = false;
+const waiting = new Map();
+const manifestKey = 'idw.portable.library.v1';
+function receivePage(n,signal) {
+ return new Promise((resolve,reject)=>{
+  if (!transferPort || signal.aborted) return reject(new Error('bridge'));
+  const request = ++requestSerial;
+  const abort = () => { waiting.delete(request); reject(new Error('bridge')); };
+  signal.addEventListener('abort',abort,{once:true});
+  waiting.set(request,reply=>{
+   signal.removeEventListener('abort',abort);
+   if (reply.n!==n || !(reply.bytes instanceof ArrayBuffer)) reject(new Error(reply.error==='auth'?'auth':'read'));
+   else resolve(reply.bytes);
+  });
+  transferPort.postMessage({request,n});
+ });
+}
+function validLibrary(data) {
+ if (!data || !/^[A-F0-9]{24}$/.test(data.id) || !/^[A-F0-9]{64}$/.test(data.edition) ||
+     typeof data.name!=='string' || !Number.isSafeInteger(data.count) || data.count<1 || data.count>1000000 ||
+     !Number.isSafeInteger(data.position) || data.position<0 || data.position>=data.count ||
+     !Array.isArray(data.parts) || data.parts.length>data.count) return false;
+ let i=0;
+ for (const p of data.parts) {
+  if (!p || typeof p.title!=='string' || p.start!==i ||
+      !Number.isSafeInteger(p.end) || p.end<i || p.end>=data.count ||
+      ![p.series,p.era,p.moment,p.lane].every(t=>t==null || typeof t==='string')) return false;
+  i=p.end+1;
+ }
+ return i===data.count;
+}
+function portableStatus(s,done) {
+ $('offlineTitle').textContent = '本机书库';
+ $('eraseShelf').textContent = '移除此书库的离线页';
+ $('saveIssue').hidden = true;
+ $('saveAll').hidden = done || !transferPort;
+ $('saveAll').textContent = s.active ? '暂停下载' : '继续下载';
+ $('shelfState').textContent = done ? (shellReady ? '离线就绪' : '页面已保存') :
+  s.active ? '正在下载 '+Math.floor(s.saved.size*100/s.count)+'%' : '已下载 '+s.saved.size+' 页';
+ $('shelfNote').textContent = s.note || (done ? '全部章节已在这台设备上。' :
+  s.active ? '保存到这台设备。请保持电脑唤醒、Safari 在前台，下载完成前保留两个标签页。' :
+  '回到电脑提供的地址点「下载全部」即可补齐缺页。');
+ $('offlineHelp').textContent = shellReady ?
+  '把本页加入 Safari 个人收藏。断网后从同一浏览器的收藏打开。清除网站数据会删除书库。' :
+  '离线启动尚未就绪，请联网重新打开本网址，检查 Safari 是否允许保存网站数据。';
+}
+function finishImport(s) {
+ if (s.saved.size!==s.count) return;
+ if ($('problem').hidden===false && stored(page)) show(page,true);
+ s.note='';
+ drawShelf();
+ transferPort?.postMessage({done:true});
+ transferPort?.close();
+ transferPort = null;
+ hint(shellReady ? '离线就绪 · 请收藏本页' : '书页已保存，请检查离线启动状态');
+}
+async function enterLibrary(data,receiving) {
+ book=data;
+ parts=book.parts;
+ key='idw.progress.'+book.id;
+ follow=read('localStorage',key+'.route')==='series' && !!parts[0].series;
+ await mountShelf(data);
+ if (!shelf.ready) throw new Error(shelf.note);
+ if (receiving) {
+  const text=JSON.stringify(data);
+  store('localStorage',manifestKey,text);
+  if (read('localStorage',manifestKey)!==text) throw new Error('无法保存书库目录，请检查 Safari 的网站存储空间。');
+ }
+ $('pair').hidden=true;
+ app.hidden=false;
+ $('series').hidden=$('peers').hidden=$('route').hidden=!parts[0].series;
+ $('route').textContent=follow ? '同系列连读' : '按指南连读';
+ $('leave').hidden=$('forget').hidden=true;
+ $('transferBox').hidden=true;
+ hintDevice=shellReady?'离线版 · 本机进度':'离线启动未就绪，请联网检查';
+ startProgress();
+ if (receiving) {
+  $('offline').showModal();
+  drawShelf();
+  if (shelf.saved.size===shelf.count) finishImport(shelf);
+  else download(false);
+ }
+}
+async function checkShell() {
+ if (!('serviceWorker' in navigator) || !window.isSecureContext) return false;
+ try {
+  const ready=async()=>{
+   // A cold offline launch should not have to wait for a failed network update.
+   const existing=await navigator.serviceWorker.getRegistration('./');
+   if (!existing?.active) await navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'});
+   const reg=await navigator.serviceWorker.ready;
+   if (!reg.active || reg.scope!==new URL('./',location.href).href) return false;
+   const {port1,port2}=new MessageChannel();
+   const verified=new Promise(resolve=>port1.onmessage=e=>{port1.close(); resolve(e.data===true);});
+   reg.active.postMessage('check',[port2]);
+   return verified;
+  };
+  return await Promise.race([ready(),new Promise(resolve=>setTimeout(()=>resolve(false),12000))]);
+ } catch { return false; }
+}
+async function openPortable() {
+ $('login').onsubmit=e=>e.preventDefault();
+ const heading=$('login').querySelector('h1'), intro=$('login').querySelector('p');
+ const action=$('importNow'), note=$('message');
+ const query=new URLSearchParams(scan), nonce=query.get('receive');
+ const direct=query.get('all')==='1';
+ heading.textContent='Safari 离线版';
+ intro.textContent='正在检查离线启动组件…';
+ let saved=null;
+ try { saved=JSON.parse(read('localStorage',manifestKey)); } catch {}
+ const linked=window.opener && /^[0-9a-f]{32}$/.test(nonce);
+ const checked=checkShell();
+ const problem=e=>{note.textContent=e.message || '无法读取本机书库，请检查 Safari 的网站存储设置。';};
+ if (!linked) {
+  shellReady=await checked;
+  if (validLibrary(saved)) {
+   try { await enterLibrary(saved,false); } catch(e) { problem(e); }
+  } else {
+   intro.textContent='在同一台 iPad 的普通 Safari 里打开电脑提供的局域网地址。点顶部的「下载全部」，自动保存整套书库。';
+   note.textContent=shellReady ? '离线启动已就绪，等待下载书库。' : '请保持联网，允许使用网站数据后重新打开。';
+  }
+  return;
+ }
+ intro.textContent='等候局域网站点的书库清单…';
+ const timeout=setTimeout(()=>{ note.textContent='未连接原标签页。请允许弹出窗口，并从局域网页面重试。'; },18000);
+ const hello=event=>{
+  if (event.source!==window.opener || event.data?.nonce!==nonce ||
+      !/^http:\/\/(?:10\.\d+|127\.\d+|192\.168|169\.254|172\.(?:1[6-9]|2\d|3[01]))\.\d+\.\d+(?::\d+)?$/.test(event.origin)) return;
+  if (event.data.hello) {
+   event.source.postMessage({ready:nonce},event.origin);
+   return;
+  }
+  if (!event.ports[0] || !validLibrary(event.data.library)) return;
+  clearTimeout(timeout);
+  window.removeEventListener('message',hello);
+  const incoming=event.data.library, port=event.ports[0];
+  const sameEdition=saved?.edition===incoming.edition && saved?.id===incoming.id;
+  // The click in the paired reader authorized this library. Never silently
+  // replace the active catalog when a different source or edition connects.
+  const previous=read('localStorage',manifestKey+'.source');
+  const automatic=direct && event.data.downloadAll===true &&
+   (!saved || (sameEdition && (!previous || previous===event.origin)));
+  heading.textContent=incoming.name;
+  intro.textContent='来自 '+event.origin+' 的 '+incoming.parts.length+' 节 · '+incoming.count.toLocaleString()+' 页。'+
+   (sameEdition?'仅补齐缺页，保留本机进度。':(saved?'接收后会切换当前书库。':'')+
+   '请为本机书库预留约 '+sizeLabel(incoming.sourceBytes)+' 和额外空间。')+' 漫画不上传。';
+  note.textContent='正在检查离线启动…';
+  checked.then(ok=>{
+   shellReady=ok;
+   if (!ok) {note.textContent='无法启用离线启动。请使用普通 Safari 窗口，保持联网后从局域网页面重试。';return;}
+   note.textContent='正在准备下载，请保留两个标签页。';
+   action.textContent=saved && !sameEdition?'切换书库并下载':'继续下载';
+   action.onclick=async()=>{
+    action.disabled=true;
+    transferPort=port;
+    port.onmessage=({data})=>{
+     const answer=waiting.get(data?.request);
+     if (answer) { waiting.delete(data.request); answer(data); }
+    };
+    try { navigator.storage?.persist?.().catch(()=>{}); } catch {}
+    try {
+     await enterLibrary(incoming,true);
+     store('localStorage',manifestKey+'.source',event.origin);
+    } catch(e) { problem(e); action.hidden=false; action.disabled=false; }
+   };
+   if (automatic) action.onclick();
+   else {
+    note.textContent=saved ? '来源或书库已改变，请确认后再下载。' : '请确认下载到此设备。';
+    action.hidden=false;
+   }
+  });
+ };
+ window.addEventListener('message',hello);
+}
+
+// Keep only a few full-size scans decoded. A second, small window can cover
+// fast swipes in either direction without waiting on multi-megabyte originals.
+const frames = new Map(), previews = new Map();
+let travel = 1, upgradeTimer, queue = [], warming = 0;
+function discard(n, cache) {
+ const entry = cache.get(n);
+ if (!entry) return;
+ cache.delete(n);
+ entry.abort.abort();
+ if (entry.url) URL.revokeObjectURL(entry.url);
+}
+function release() {
+ clearTimeout(upgradeTimer);
+ queue = [];
+ pages.replaceChildren();
+ for (const cache of [frames,previews]) for (const n of cache.keys()) discard(n,cache);
+}
+function loadPage(n,cache=frames) {
+ const cached = cache.get(n);
+ if (cached) return cached.ready;
+ const abort = new AbortController();
+ const entry = {abort, url:null, ready:null, image:null};
+ cache.set(n,entry);
+ entry.ready = (async () => {
+  try {
+   const path = cache === previews ? '/preview/' : '/page/';
+   const local = cache === frames && stored(n) ? await offlinePage(n) : null;
+   if (abort.signal.aborted) throw new Error('cancelled');
+   if (portable && !local) throw new Error('missing');
+   const blob = local || await (await api(path+n,null,abort.signal)).blob();
+   if (abort.signal.aborted) throw new Error('cancelled');
+   const image = new Image();
+   entry.url = URL.createObjectURL(blob);
+   image.src = entry.url;
+   await image.decode();
+   entry.image = image;
+   return image;
+  } catch(e) {
+   if (cache.get(n) === entry) discard(n,cache);
+   throw e;
+  }
+ })();
+ return entry.ready;
+}
+// Keep a separate bookmark per library edition. A confirmed turn never
+// makes a network request for progress, even on the home network.
+function bookmarkKey() { return key+'.local.'+book.edition; }
+function commit(n) {
+ if (!book) return;
+ const k = bookmarkKey();
+ store('localStorage',k,String(n));
+ if (read('localStorage',k)!==String(n)) {
+  $('pc').textContent = '进度未保存';
+  hint('无法保存本机进度，请允许浏览器保存网站数据。');
+ } else $('pc').textContent = '本机进度';
+}
+function startProgress() {
+ const recorded = Number.parseInt(read('localStorage',bookmarkKey()) ?? read('localStorage',key),10);
+ const first = Number.isInteger(recorded) && recorded>=0 && recorded<book.count ? recorded : book.position;
+ const mode = read('localStorage',key+'.mode');
+ spread = mode === 'spread';
+ fit = mode === 'fit';
+ $('pc').textContent = '本机进度';
+ show(first,true);
+ hint(hintDevice || '进度仅保存在本机 · 左右滑动翻页，轻点收起工具栏');
+ hintDevice = '';
+}
+function saveMode() {
+ store('localStorage',key+'.mode',spread ? 'spread' : fit ? 'fit' : 'width');
+ show(page);
+}
+function failed(e) {
+
+ const msg = portable ? '这页还未导入。请在目录中选已保存的章节，或回到电脑提供的地址点「下载全部」补齐。' : shelf?.saved.size && !stored(page) ? '本页尚未下载。请打开目录选择已下载的章节，或重新连接电脑。' : e.message === 'limit' ? '尝试次数过多，请一分钟后再试。' :
+  e.message === 'read' ? '这一页暂时无法读取，请重试或翻页。' : '无法连接电脑。请检查 Wi-Fi，并确认电脑保持唤醒且共享已开启。';
+ if (app.hidden) $('message').textContent = msg;
+ else { app.classList.remove('clean'); $('error').textContent = msg; $('problem').hidden = false; }
+}
+function hint(text) {
+ clearTimeout(hintTimer);
+ $('hint').hidden = false;
+ $('hint').textContent = text;
+ hintTimer = setTimeout(() => $('hint').hidden = true,3200);
+}
+function label(n) {
+ const i = n - chapter.start + 1;
+ return i + (width === 2 && n === page ? '–'+(i+1) : '') + ' / ' + bar.max;
+}
+function neighbor(section,dir) {
+ const list = follow ? same(section) : parts;
+ return list[list.indexOf(section) + dir];
+}
+function target(dir) {
+ if (dir > 0 && page+width <= chapter.end) return page+width;
+ const step = spread ? 2 : 1;
+ if (dir < 0 && page > chapter.start) return Math.max(chapter.start,page-step);
+ const other = neighbor(chapter,dir);
+ if (!other) return -1;
+ return dir > 0 ? other.start : other.end - (other.end-other.start)%step;
+}
+function nearby(dir,count) {
+ const result = [];
+ let section = chapter, n = dir > 0 ? page+width : page-1;
+ while (result.length < count) {
+  if (n > section.end || n < section.start) {
+   section = neighbor(section,dir);
+   if (!section) break;
+   n = dir > 0 ? section.start : section.end;
+  }
+  result.push(n);
+  n += dir;
+ }
+ return result;
+}
+function pump() {
+ if (portable) return;
+ while (book && !document.hidden && warming < 2 && queue.length) {
+  const n = queue.shift();
+  if (stored(n) || previews.has(n)) continue;
+  warming++;
+  loadPage(n,previews).catch(() => {}).finally(() => { warming--; pump(); });
+ }
+}
+function plan() {
+ const current = Array.from({length:width},(_,i) => page+i);
+ const ahead = nearby(travel,8), behind = nearby(-travel,5);
+ // Keep the immediately preceding pages when the reader reverses direction.
+ queue = [...ahead.slice(0,4), ...behind.slice(0,2), ...ahead.slice(4), ...behind.slice(2)];
+ const small = new Set([...current,...queue]);
+ const full = new Set([...current,...ahead.slice(0,2),...behind.slice(0,spread ? 2 : 1)]);
+ for (const n of previews.keys()) if (!small.has(n)) discard(n,previews);
+ for (const n of frames.keys()) if (!full.has(n)) discard(n,frames);
+ return current;
+}
+function paint(images,retainScroll) {
+ images.forEach((image,i) => image.alt = chapter.title+' · 第 '+(page-chapter.start+i+1)+' 页');
+ const offset = retainScroll ? pages.scrollTop : 0;
+ pages.classList.toggle('fit',fit || spread);
+ pages.classList.toggle('double',width === 2);
+ pages.replaceChildren(...images);
+ pages.scrollTop = offset;
+}
+async function sharpen(id,current) {
+ if (id !== gen || document.hidden) return;
+ try {
+  const images = await Promise.all(current.map(n => loadPage(n)));
+  if (id !== gen) return;
+  if (images.some((img,i) => img !== pages.children[i])) paint(images,true);
+  for (const n of nearby(travel,2)) {
+   if (id !== gen || document.hidden) return;
+   await loadPage(n);
+  }
+ } catch(e) {
+  if (id === gen && e.message === 'auth' && !stored(page)) failed(e);
+ }
+}
+function preload() {
+ if (!book || document.hidden || pages.getAttribute('aria-busy') === 'true') return;
+ const current = plan(), id = gen;
+ pump();
+ clearTimeout(upgradeTimer);
+ // Rapid turns use the small scans. Start full quality after the gesture settles.
+ upgradeTimer = setTimeout(() => sharpen(id,current),220);
+}
+document.addEventListener('visibilitychange',() => { if (!document.hidden) preload(); });
+async function firstImage(n) {
+ const full = frames.get(n);
+ if (full?.image) return full.image;
+ if (portable || stored(n)) return loadPage(n);
+ try { return await loadPage(n,previews); }
+ catch(e) {
+  if (e.message !== 'read') throw e;
+  return loadPage(n);
+ }
+}
+async function show(n,local=false) {
+ if (!book || n < 0 || n >= book.count) return;
+ const id = ++gen;
+ clearTimeout(upgradeTimer);
+ if (chapter && n !== page) travel = n === target(-1) ? -1 : 1;
+ page = n;
+ chapter = parts.find(s => n >= s.start && n <= s.end);
+ width = spread && n < chapter.end ? 2 : 1;
+ bar.max = chapter.end-chapter.start+1;
+ bar.value = n-chapter.start+1;
+ $('counter').textContent = label(n);
+ $('title').textContent = chapter.title;
+ $('prev').disabled = target(-1) < 0;
+ $('next').disabled = target(1) < 0;
+ $('scale').textContent = fit || spread ? '适宽' : '整页';
+ $('spread').textContent = spread ? '单页' : '双页';
+ $('problem').hidden = true;
+ pages.setAttribute('aria-busy','true');
+ const current = plan();
+ try {
+  const images = await Promise.all(current.map(firstImage));
+  if (id !== gen) return;
+  paint(images,false);
+  if (local && !$('jump').open) commit(n);
+ } catch(e) {
+  if (id === gen) failed(e);
+  return;
+ } finally {
+  if (id === gen) pages.setAttribute('aria-busy','false');
+ }
+ preload();
+}
+function jump(n) {
+ $('shade').hidden = true;
+ const dest = parts.find(s => n >= s.start && n <= s.end);
+ if (!dest || n === page) return;
+ const order = chapter.series && dest.series === chapter.series ? same(chapter) : parts;
+ const far = Math.abs(order.indexOf(dest)-order.indexOf(chapter)) >= 2;
+ undoPage = page;
+ $('origin').textContent = chapter.title+' · 第 '+(page-chapter.start+1)+' 页';
+ show(n,true);
+ if (far && $('jump').showModal) $('jump').showModal();
+}
+function list(kind,locate) {
+ tab = kind;
+ const q = $('search').value.trim().toLowerCase();
+ const rows = kind === 'series' ? same(chapter) : kind === 'peers' ?
+  parts.filter(s => s.series !== chapter.series && s.era === chapter.era && s.moment === chapter.moment) : parts;
+ for (const k of ['all','series','peers']) $(k).classList.toggle('selected',kind === k);
+ const fragment = document.createDocumentFragment();
+ let era, selected;
+ for (const s of rows) {
+  if (![s.title,s.era,s.moment,s.lane].join(' ').toLowerCase().includes(q)) continue;
+  if (s.era && era !== s.era) {
+   const h = document.createElement('h3');
+   h.textContent = era = s.era;
+   fragment.append(h);
+  }
+  const b = document.createElement('button'), note = document.createElement('small');
+  if (s === chapter) { b.className = 'selected'; selected = b; }
+  if (completePart(s)) b.classList.add('saved');
+  b.textContent = s.title;
+  note.textContent = [s.lane,s.moment,(s.end-s.start+1)+' 页'].filter(Boolean).join(' · ');
+  b.append(note);
+  b.onclick = () => jump(s.start);
+  fragment.append(b);
+ }
+ if (!fragment.childElementCount) {
+  const empty = document.createElement('p');
+  empty.textContent = kind === 'peers' && !q ? '这一时段没有其他可读系列。' : '未找到匹配章节。';
+  fragment.append(empty);
+ }
+ $('list').replaceChildren(fragment);
+ $('list').scrollTop = 0;
+ if (selected && locate) selected.scrollIntoView({block:'center'});
+}
+$('menu').onclick = () => { $('shade').hidden = false; $('search').value = ''; list('all',true); };
+$('shade').onclick = e => { if (e.target === $('shade')) $('shade').hidden = true; };
+$('close').onclick = () => $('shade').hidden = true;
+$('search').oninput = () => list(tab,false);
+for (const type of ['all','series','peers']) $(type).onclick = () => { $('search').value = ''; list(type,true); };
+$('route').onclick = () => {
+ follow = !follow;
+ store('localStorage',key+'.route',follow ? 'series' : 'order');
+ $('route').textContent = follow ? '同系列连读' : '按指南连读';
+ $('prev').disabled = target(-1) < 0;
+ $('next').disabled = target(1) < 0;
+ $('shade').hidden = true;
+ preload();
+ hint('已切换为'+$('route').textContent);
+};
+function keepJump() {
+ $('jump').close();
+ if (pages.getAttribute('aria-busy') !== 'true' && $('problem').hidden) commit(page);
+}
+$('keep').onclick = keepJump;
+$('jump').oncancel = e => { e.preventDefault(); keepJump(); };
+$('undo').onclick = () => { $('jump').close(); show(undoPage); };
+$('prev').onclick = () => show(target(-1),true);
+$('next').onclick = () => show(target(1),true);
+$('retry').onclick = () => show(page,true);
+$('scale').onclick = () => { fit = !(spread || fit); spread = false; saveMode(); };
+$('spread').onclick = () => { spread = !spread; saveMode(); };
+bar.oninput = () => $('counter').textContent = label(chapter.start + Number(bar.value) - 1);
+bar.onchange = () => show(chapter.start + Number(bar.value) - 1,true);
+pages.addEventListener('touchstart',e => {
+ start = e.touches.length === 1 ? e.touches[0] : null;
+},{passive:true});
+pages.addEventListener('touchcancel',() => start = null);
+pages.addEventListener('touchend',e => {
+ if (!start || e.touches.length) return;
+ const dx = e.changedTouches[0].clientX-start.clientX, dy = e.changedTouches[0].clientY-start.clientY;
+ start = null;
+ if (window.visualViewport && window.visualViewport.scale > 1.02) return;
+ if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy)*1.7) show(target(dx < 0 ? 1 : -1),true);
+},{passive:true});
+pages.onclick = () => { app.classList.toggle('clean'); $('hint').hidden = true; };
+document.addEventListener('keydown',e => {
+ if (app.hidden || e.altKey || e.ctrlKey || e.metaKey || $('jump').open || $('offline').open) return;
+ if (!$('shade').hidden) { if (e.key === 'Escape') $('shade').hidden = true; return; }
+ if (e.target === bar) return;
+ const k = e.key.toLowerCase();
+ const dir = k === 'arrowright' || k === 'd' ? 1 : k === 'arrowleft' || k === 'a' ? -1 : 0;
+ if (dir) { e.preventDefault(); if (!e.repeat) show(target(dir),true); }
+});
+openPortable();
+</script>
+</body>
+</html>

@@ -2,14 +2,14 @@
 // Comics are stored separately in IndexedDB and are never fetched by this worker.
 const scope = self.registration.scope;
 const prefix = 'idw-reader-shell:'+scope+':';
-const version = prefix+'7e2785bd98fb61f623734bb045644ee01e59f4dd3ff49152fbb2df7ad7820b5f';
+const version = prefix+'fda288b57d5dde201fa74566476079330333a6b0eef2425db69554a57c73d103';
 const home = new URL('index.html',scope).href;
 self.addEventListener('install',event=>event.waitUntil((async()=>{
  const cache=await caches.open(version);
  const response=await fetch(home,{cache:'reload',redirect:'error'});
  if (!response.ok || !response.headers.get('Content-Type')?.includes('text/html')) throw new Error('No reader');
  const hash=await crypto.subtle.digest('SHA-256',await response.clone().arrayBuffer());
- if (Array.from(new Uint8Array(hash),v=>v.toString(16).padStart(2,'0')).join('')!=='7e2785bd98fb61f623734bb045644ee01e59f4dd3ff49152fbb2df7ad7820b5f')
+ if (Array.from(new Uint8Array(hash),v=>v.toString(16).padStart(2,'0')).join('')!=='fda288b57d5dde201fa74566476079330333a6b0eef2425db69554a57c73d103')
   throw new Error('Site update still in progress');
  await cache.put(home,response);
  await self.skipWaiting();
