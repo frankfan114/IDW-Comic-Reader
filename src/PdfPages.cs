@@ -60,8 +60,9 @@ static class PdfPages
                 Wait(read);
                 byte[] bytes = new byte[read.GetResults()];
                 reader.ReadBytes(bytes);
+                // Windows can scale the rendered PDF with the display DPI. Keep previews at the requested pixel width.
                 using (var memory = new MemoryStream(bytes))
-                    return PageRef.Decode(memory, 0);
+                    return PageRef.Decode(memory, thumb);
             }
         }
     }

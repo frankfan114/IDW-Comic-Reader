@@ -153,6 +153,33 @@ sealed class TabletServer : IDisposable
         Reply(stream, accepted ? "200 OK" : "409 Conflict", "application/json", Progress());
     }
 
+    // Invalidate stored pages when the reading order or source files change.
+    // Only the opaque edition identifier and aggregate size leave the computer.
+    static (string Edition, long Bytes) OfflineInfo(PageRef[] pages, string id)
+    {
+        var names = new Dictionary<string, FileInfo>(StringComparer.OrdinalIgnoreCase);
+        long bytes = 0;
+        var stamp = new StringBuilder(id);
+        foreach (var page in pages)
+        {
+            if (!names.TryGetValue(page.PathName, out var file))
+            {
+                try
+                {
+                    file = new FileInfo(Book.LongPath(page.PathName));
+                    if (!file.Exists) return (null, 0);
+                    bytes += file.Length;
+                    stamp.Append('|').Append(file.Length).Append(':').Append(file.LastWriteTimeUtc.Ticks);
+                    names.Add(page.PathName, file);
+                }
+                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is ArgumentException)
+                { return (null, 0); }
+            }
+            stamp.Append('\n').Append(page.PathName).Append('|').Append(page.Entry).Append('|').Append(page.PdfIndex);
+        }
+        return (TabletDevices.Fingerprint(stamp.ToString()), bytes);
+    }
+
     public TabletServer(TabletNetwork network, Book book, int position, int port = DefaultPort,
         Func<TabletServer, int, long, bool> changePage = null)
     {
@@ -162,7 +189,8 @@ sealed class TabletServer : IDisposable
         pages = book.Pages.ToArray();
         using (var htmlFile = Assembly.GetExecutingAssembly().GetManifestResourceStream("Tablet.html"))
         using (var input = new StreamReader(htmlFile))
-            html = Encoding.UTF8.GetBytes(input.ReadToEnd());
+        using (var offline = new StreamReader(Assembly.GetExecutingAssembly().GetManifestResourceStream("TabletOffline.js")))
+            html = Encoding.UTF8.GetBytes(input.ReadToEnd().Replace("/* Offline module */", offline.ReadToEnd()));
 
         var parts = book.Parts.Select(p => new
         {
@@ -174,7 +202,8 @@ sealed class TabletServer : IDisposable
         string id;
         using (var sha = SHA256.Create())
             id = BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(book.Location))).Replace("-", "").Substring(0, 24);
-        catalog = Encoding.UTF8.GetBytes(json.Serialize(new { id, name = book.Name, count = pages.Length, parts }));
+        var (edition, sourceBytes) = OfflineInfo(pages, id);
+        catalog = Encoding.UTF8.GetBytes(json.Serialize(new { id, edition, sourceBytes, position, name = book.Name, count = pages.Length, parts }));
         listener = new TcpListener(network.Address, port) { ExclusiveAddressUse = true };
         try
         {

@@ -152,6 +152,9 @@ static class ReaderTests
             Get("book", 403, token, origin: "http://example.invalid");
             Get("preview/0", 403, token, origin: "http://example.invalid");
             string catalog = Text(Get("book", 200, token));
+            Check(catalog.Contains("\"edition\":\"") && catalog.Contains("\"sourceBytes\":") &&
+                  html.Contains("indexedDB.open") && html.Contains("bookmarkKey()") && !html.Contains("/sync") &&
+                  !html.Contains("/* Offline module */"), "offline catalog and client");
             Check(catalog.Contains(book.Parts[0].Title) && !catalog.Contains("IDWComicReader-Test-") &&
                   !catalog.Contains("archive.cbz") && !catalog.Contains("1.png"), "no source paths");
             pos = 1;
@@ -310,7 +313,10 @@ static class ReaderTests
             {
                 if (page < 0) continue;
                 using (var preview = new MemoryStream(client.DownloadData(server.Url + "preview/" + page)))
-                    Check(PageRef.Decode(preview, 0).PixelWidth == 768, "tablet preview size");
+                {
+                    int previewWidth = PageRef.Decode(preview, 0).PixelWidth;
+                    Check(previewWidth == 768, "tablet preview size " + previewWidth);
+                }
                 using (var data = new MemoryStream(client.DownloadData(server.Url + "page/" + page)))
                     Check(PageRef.Decode(data, 80).PixelWidth > 0, "tablet local page");
                 Console.WriteLine("Verified tablet render from " + (b.Pages[page].PdfIndex >= 0 ? "PDF" : "image"));
@@ -457,8 +463,12 @@ partial class Reader
                 root.Measure(size);
                 root.Arrange(new Rect(size));
                 root.UpdateLayout();
-                if (r.view.ScrollableHeight > 1 || r.view.ScrollableWidth > 1 || r.stage.ActualHeight != size.Height || r.stage.ActualWidth != size.Width)
-                    throw new Exception("Reading pane must fit without scrolling: " + size + " / " + r.view.ScrollableHeight + " / " + r.view.ScrollableWidth);
+                // Layout rounding at fractional Windows scaling aligns the stage to device pixels.
+                var dpi = VisualTreeHelper.GetDpi(r.stage);
+                if (r.view.ScrollableHeight > 1 || r.view.ScrollableWidth > 1 ||
+                    Math.Abs(r.stage.ActualHeight - size.Height) * dpi.DpiScaleY > 0.501 ||
+                    Math.Abs(r.stage.ActualWidth - size.Width) * dpi.DpiScaleX > 0.501)
+                    throw new Exception("Reading pane must fit without scrolling: " + size + " stage " + r.stage.RenderSize + " / " + r.view.ScrollableHeight + " / " + r.view.ScrollableWidth);
                 if (Math.Abs(r.picture.ActualHeight - size.Height) > 1 && Math.Abs(r.picture.ActualWidth - size.Width) > 1)
                     throw new Exception("Unused space on both axes");
             }
