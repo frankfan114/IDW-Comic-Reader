@@ -93,6 +93,15 @@ dialog .row{justify-content:flex-end;padding:0}
 .offlineHelp{margin:14px 8px 4px}
 #eraseShelf{color:var(--red);font-size:14px;width:100%}
 #list .saved small::before{content:"已下载 · ";color:var(--blue)}
+#fileDialog{width:min(93%,430px);max-height:90dvh;overflow:auto}
+#fileDialog .row{justify-content:space-between;margin-bottom:15px}
+#fileDialog p,#archiveInfo{margin:12px 0;line-height:1.6}
+#archiveMeter{accent-color:var(--blue);height:12px;width:100%}
+#fileReader{color:var(--blue);display:block;padding:12px 0}
+#zipLink{display:block;padding:13px;border-radius:10px;text-align:center;text-decoration:none;font-weight:700}
+#pickOther{margin:8px 14px 0}
+#selectZip{min-height:54px}
+@media(max-width:620px){#saveFile:not([hidden])+#downloads{display:none}#saveFile{padding:0 9px}}
 </style>
 </head>
 <body>
@@ -100,10 +109,12 @@ dialog .row{justify-content:flex-end;padding:0}
  <form id="login">
   <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="var(--red)" d="M0 2L14 7V30L4 22Z"/><path fill="var(--blue)" d="M18 7L32 2L28 22L18 30Z"/><path fill="var(--panel)" d="M21 9L26 7L24 16L23 14L21 17Z"/></svg>IDW漫画阅读器</div>
   <h1>连接电脑书库</h1>
-  <p>首次使用请用平板扫码或输入电脑上的八位配对码。连接后点「下载全部」，阅读进度只保存在这台设备。</p>
+  <p>首次使用请用平板扫码或输入电脑上的八位配对码。连接后点「存到文件」，阅读进度只保存在这台设备。</p>
   <label for="pin">配对码</label>
   <input id="pin" inputmode="numeric" pattern="[0-9]{8}" autocomplete="off" maxlength="8" required placeholder="00000000">
   <button class="primary" id="connect" type="submit">开始阅读</button>
+  <button id="selectZip" type="button" class="primary" hidden>从“文件”打开 ZIP</button>
+  <input type="file" id="zipPicker" hidden>
   <p id="message" role="status"></p>
  </form>
 </div>
@@ -111,7 +122,8 @@ dialog .row{justify-content:flex-end;padding:0}
  <header>
   <button id="menu" class="pill">☰ 目录</button>
   <strong id="title"></strong>
-  <button id="downloads" class="primary">↓ 下载全部</button>
+  <button id="saveFile" class="primary">↓ 存到文件</button>
+  <button id="downloads" class="pill">存到 Safari</button>
   <button id="spread">双页</button>
   <button id="scale" class="pill">整页</button>
  </header>
@@ -129,6 +141,7 @@ dialog .row{justify-content:flex-end;padding:0}
    <div class="row"><b>阅读目录</b><button id="close">关闭 ×</button></div>
    <input type="search" id="search" placeholder="搜索期号、系列或阶段" aria-label="搜索目录">
    <button id="shelfOpen" class="pill"><span>离线书库</span><span id="offlineSummary">下载管理 ›</span></button>
+   <button id="pickOther" class="pill" hidden>从“文件”打开 ZIP</button>
    <div class="row tabs">
     <button id="all">全部</button><button id="series">同系列</button><button id="peers">同期故事</button>
    </div>
@@ -137,6 +150,17 @@ dialog .row{justify-content:flex-end;padding:0}
    <div id="tools" class="row"><span id="pc">本机进度</span><button id="route">按指南连读</button><button id="leave">断开</button></div>
   </aside>
  </div>
+ <dialog id="fileDialog" aria-labelledby="archiveTitle">
+  <div class="row"><b>文件下载</b><button id="fileClose">关闭 ×</button></div>
+  <h2 id="archiveTitle">电脑正在打包</h2>
+  <progress id="archiveMeter"></progress>
+  <p id="archiveInfo" role="status"></p>
+  <a class="primary" id="zipLink" href="/archive/IDW-Library.zip" download="IDW-Library.zip" hidden>下载 ZIP</a>
+  <button id="archiveRetry" class="pill" hidden>重试</button>
+  <p>下载结束前，保持电脑唤醒并开启共享。要存到本机，请将 Safari 的下载位置设为「我的 iPad」。</p>
+  <p>下载完成后不用解压。打开下方阅读器，点「从“文件”打开 ZIP」。</p>
+  <a id="fileReader" href="https://frankfan114.github.io/IDW-Comic-Reader/files.html" target="_blank" rel="noopener noreferrer">打开文件阅读器 ↗</a>
+ </dialog>
  <dialog id="offline" aria-labelledby="offlineTitle">
   <div class="row"><b id="offlineTitle">离线书库</b><button id="offlineClose" aria-label="关闭">关闭 ×</button></div>
   <div id="transferBox">
@@ -152,7 +176,7 @@ dialog .row{justify-content:flex-end;padding:0}
    <button id="saveAll" class="primary" disabled>下载全部</button>
    <button id="saveIssue" class="pill" disabled>只下载当前章节</button>
   </div>
-  <p class="offlineHelp">仅缓存本章时，需要保留当前标签页。要关掉 Safari 后继续读，请点「下载全部」。</p>
+  <p class="offlineHelp">仅缓存本章时，需要保留当前标签页。要存进 iPad 的“文件”App，请点顶栏「存到文件」。</p>
   <button id="eraseShelf" disabled>清除此地址的本机缓存</button>
  </dialog>
  <dialog id="jump">
@@ -167,6 +191,7 @@ const pages = $('pages'), app = $('app'), bar = $('progress');
 const read = (kind,key) => { try { return window[kind].getItem(key); } catch { return null; } };
 const store = (kind,key,value) => { try { window[kind].setItem(key,value); } catch {} };
 const portable = false;
+let fileSource=null;
 let scan = location.hash.slice(1), token = read('sessionStorage','idw.session') || '', hintDevice = '';
 if (location.hash) history.replaceState(null,'',location.pathname);
 let book, parts, chapter, page, width = 1, gen = 0, undoPage, hintTimer, tab, follow, key;
@@ -209,7 +234,7 @@ function loadPage(n,cache=frames) {
  entry.ready = (async () => {
   try {
    const path = cache === previews ? '/preview/' : '/page/';
-   const local = cache === frames && stored(n) ? await offlinePage(n) : null;
+   const local = fileSource ? await filePage(n) : cache === frames && stored(n) ? await offlinePage(n) : null;
    if (abort.signal.aborted) throw new Error('cancelled');
    if (portable && !local) throw new Error('missing');
    const blob = local || await (await api(path+n,null,abort.signal)).blob();
@@ -255,6 +280,7 @@ function saveMode() {
  show(page);
 }
 function disconnect(note) {
+ stopArchivePoll();
  endTransfer?.();
  unmountShelf();
  page = undefined;
@@ -274,7 +300,7 @@ function disconnect(note) {
 }
 function failed(e) {
  if (e.message === 'auth') return rejoin();
- const msg = portable ? '这页还未导入。请在目录中选已保存的章节，或回到电脑提供的地址点「下载全部」补齐。' : shelf?.saved.size && !stored(page) ? '本页尚未下载。请打开目录选择已下载的章节，或重新连接电脑。' : e.message === 'limit' ? '尝试次数过多，请一分钟后再试。' :
+ const msg = fileSource ? '文件暂时无法读取。请检查下载是否完成，或重新选择 ZIP。' : portable ? '这页还未导入。请在目录中选已保存的章节，或回到电脑提供的地址点「下载全部」补齐。' : shelf?.saved.size && !stored(page) ? '本页尚未下载。请打开目录选择已下载的章节，或重新连接电脑。' : e.message === 'limit' ? '尝试次数过多，请一分钟后再试。' :
   e.message === 'read' ? '这一页暂时无法读取，请重试或翻页。' : '无法连接电脑。请检查 Wi-Fi，并确认电脑保持唤醒且共享已开启。';
  if (app.hidden) $('message').textContent = msg;
  else { app.classList.remove('clean'); $('error').textContent = msg; $('problem').hidden = false; }
@@ -568,7 +594,7 @@ pages.addEventListener('touchend',e => {
 },{passive:true});
 pages.onclick = () => { app.classList.toggle('clean'); $('hint').hidden = true; };
 document.addEventListener('keydown',e => {
- if (app.hidden || e.altKey || e.ctrlKey || e.metaKey || $('jump').open || $('offline').open) return;
+ if (app.hidden || e.altKey || e.ctrlKey || e.metaKey || $('jump').open || $('offline').open || $('fileDialog')?.open) return;
  if (!$('shade').hidden) { if (e.key === 'Escape') $('shade').hidden = true; return; }
  if (e.target === bar) return;
  const k = e.key.toLowerCase();

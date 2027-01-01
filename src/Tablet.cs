@@ -204,7 +204,7 @@ partial class Reader
         toggle.IsEnabled = book?.Count > 0 && Adapters.SelectedItem != null;
         Txt("TabletNote").Text = !(book?.Count > 0) ? "请先打开有可读页面的漫画或书库。" :
             Adapters.SelectedItem == null ? "未找到局域网地址。请连接 Wi-Fi 后重新打开此窗口。" :
-            "平板进度独立保存。点平板顶部的「下载全部」可离线阅读。";
+            "平板进度独立保存。点「存到文件」下载 ZIP，或点「存到 Safari」缓存全书。";
     }
     void CloseTablet()
     {

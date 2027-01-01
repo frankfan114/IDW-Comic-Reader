@@ -27,7 +27,7 @@ self.addEventListener('message',event=>{
 self.addEventListener('fetch',event=>{
  if(event.request.method!=='GET' || event.request.mode!=='navigate') return;
  const url=new URL(event.request.url); url.search=''; url.hash='';
- if(url.href!==scope && url.href!==home) return;
+ if(url.href!==scope && url.href!==home && url.href!==new URL('files.html',scope).href) return;
  event.respondWith((async()=>{
   const cache=await caches.open(version);
   return await cache.match(home) || fetch(event.request);

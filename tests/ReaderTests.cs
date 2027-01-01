@@ -152,9 +152,30 @@ static class ReaderTests
             Get("book", 403, token, origin: "http://example.invalid");
             Get("preview/0", 403, token, origin: "http://example.invalid");
             string catalog = Text(Get("book", 200, token));
-            Check(html.Contains("↓ 下载全部") && html.Contains("downloadAll:true") &&
+            Check(html.Contains("下载全部到 Safari") && html.Contains("downloadAll:true") &&
                   html.Contains("new URL('download.html',portableReader)") &&
                   html.Contains("if (!portable && !onlyChapter) return;"), "one-tap download with one full store");
+            Check(html.Contains("↓ 存到文件") && html.Contains("IDW-Library.zip") &&
+                html.Contains("files.html"), "native attachment download");
+            Get("archive/prepare", 401);
+            Get("archive/IDW-Library.zip", 401);
+            Get("archive/IDW-Library.zip", 401, token);
+            Check(TabletServer.ZipRange("bytes=4294967296-", 5000000000L, out long a, out long b) &&
+                a == 4294967296L && b == 4999999999L, "64-bit range");
+            Check(TabletServer.ZipRange("bytes=-62", 5000000000L, out a, out b) &&
+                a == 4999999938L && b == 4999999999L, "ZIP suffix range");
+            Check(!TabletServer.ZipRange("bytes=14-9", 15, out a, out b) &&
+                !TabletServer.ZipRange("bytes=15-", 15, out a, out b) &&
+                !TabletServer.ZipRange("bytes=1-2,3-4", 15, out a, out b), "invalid ranges");
+            using (var pack = new MemoryStream())
+            {
+                LibraryZip.Write(pack, System.Text.Encoding.UTF8.GetBytes(catalog), 2, n => Get("page/" + n, 200, token), _ => { });
+                pack.Position = 0;
+                using (var z = new System.IO.Compression.ZipArchive(pack, System.IO.Compression.ZipArchiveMode.Read, true))
+                    Check(z.Entries.Count == 3 && z.GetEntry("idw-library.json") != null &&
+                          z.GetEntry("pages/0000002.jpg").Length > 0, "ZIP entries");
+                Check(System.Text.Encoding.ASCII.GetString(pack.ToArray(), (int)pack.Length - 40, 8) == "IDWREAD1", "ZIP locator");
+            }
             Check(catalog.Contains("\"edition\":\"") && catalog.Contains("\"sourceBytes\":") &&
                   html.Contains("indexedDB.open") && html.Contains("bookmarkKey()") && !html.Contains("/sync") &&
                   !html.Contains("/* Offline module */"), "offline catalog and client");

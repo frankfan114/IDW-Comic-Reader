@@ -40,7 +40,7 @@ function portableStatus(s,done) {
   s.active ? '正在下载 '+Math.floor(s.saved.size*100/s.count)+'%' : '已下载 '+s.saved.size+' 页';
  $('shelfNote').textContent = s.note || (done ? '全部章节已在这台设备上。' :
   s.active ? '保存到这台设备。请保持电脑唤醒、Safari 在前台，下载完成前保留两个标签页。' :
-  '回到电脑提供的地址点「下载全部」即可补齐缺页。');
+  '回到电脑提供的地址点「存到 Safari」即可补齐缺页。');
  $('offlineHelp').textContent = shellReady ?
   '把本页加入 Safari 个人收藏。断网后从同一浏览器的收藏打开。清除网站数据会删除书库。' :
   '离线启动尚未就绪，请联网重新打开本网址，检查 Safari 是否允许保存网站数据。';
@@ -60,8 +60,10 @@ async function enterLibrary(data,receiving) {
  parts=book.parts;
  key='idw.progress.'+book.id;
  follow=read('localStorage',key+'.route')==='series' && !!parts[0].series;
- await mountShelf(data);
- if (!shelf.ready) throw new Error(shelf.note);
+ if (!fileSource) {
+  await mountShelf(data);
+  if (!shelf.ready) throw new Error(shelf.note);
+ }
  if (receiving) {
   const text=JSON.stringify(data);
   store('localStorage',manifestKey,text);
@@ -101,6 +103,8 @@ async function checkShell() {
 }
 async function openPortable() {
  $('login').onsubmit=e=>e.preventDefault();
+ $('saveFile').hidden=true;
+ setupFiles();
  const heading=$('login').querySelector('h1'), intro=$('login').querySelector('p');
  const action=$('importNow'), note=$('message');
  const query=new URLSearchParams(scan), nonce=query.get('receive');
@@ -112,16 +116,25 @@ async function openPortable() {
  const linked=window.opener && /^[0-9a-f]{32}$/.test(nonce);
  const checked=checkShell();
  const problem=e=>{note.textContent=e.message || '无法读取本机书库，请检查 Safari 的网站存储设置。';};
+ if (location.pathname.endsWith('/files.html')) {
+  heading.textContent='打开本机书库';
+  intro.textContent='在「文件」中选择 IDW-Library.zip。无需解压，按页读取，不上传漫画。';
+  note.textContent='正在检查离线启动…';
+  shellReady=await checked;
+  note.textContent=shellReady?'可收藏本页。每次重新打开时选择一次 ZIP。':'当前可读本地文件。联网打开一次可启用离线启动。';
+  return;
+ }
  if (!linked) {
   shellReady=await checked;
   if (validLibrary(saved)) {
    try { await enterLibrary(saved,false); } catch(e) { problem(e); }
   } else {
-   intro.textContent='在同一台 iPad 的普通 Safari 里打开电脑提供的局域网地址。点顶部的「下载全部」，自动保存整套书库。';
+   intro.textContent='选择电脑阅读器生成的 ZIP 直接阅读。也可从电脑的局域网页面下载至 Safari。';
    note.textContent=shellReady ? '离线启动已就绪，等待下载书库。' : '请保持联网，允许使用网站数据后重新打开。';
   }
   return;
  }
+ $('selectZip').hidden=true;
  intro.textContent='等候局域网站点的书库清单…';
  const timeout=setTimeout(()=>{ note.textContent='未连接原标签页。请允许弹出窗口，并从局域网页面重试。'; },18000);
  const hello=event=>{

@@ -95,17 +95,17 @@ function drawShelf() {
  $('transfer').disabled = s.active || s.erasing;
 
  $('downloads').classList.toggle('done',portable && done);
- $('downloads').classList.toggle('primary',!portable);
- $('downloads').classList.toggle('pill',portable);
+ $('downloads').classList.remove('primary');
+ $('downloads').classList.add('pill');
  $('downloads').textContent = done ? '✓ 已下载' : s.active ? '↓ '+pct+'%' : n ? '↓ 续传' : '↓ 下载';
  $('offlineSummary').textContent = !s.ready ? '查看状态' : done ? '✓ 已全部下载' :
   s.active ? '下载中 '+pct+'%' : n ? n+' 页已下载' : '下载全部 ›';
  if (!portable) {
   $('downloads').textContent = activeWindow && !activeWindow.closed ? '打开离线版 ↗' :
-   completedHere ? '✓ 离线版' : '↓ 下载全部';
+   completedHere ? '✓ 离线版' : '存到 Safari';
   $('downloads').disabled=!!s.erasing;
   $('offlineSummary').textContent = n ? '本页缓存 '+n+' 页 ›' : '下载管理 ›';
-  $('transfer').textContent = $('downloads').textContent;
+  $('transfer').textContent = activeWindow ? '打开离线版 ↗' : '下载全部到 Safari';
  }
  if (!$('offline').open) return;
  $('shelfName').textContent = book.name+' · '+parts.length+' 节';
@@ -189,7 +189,7 @@ async function download(onlyChapter) {
     catch(e) {
      if (cancel.signal.aborted || s !== shelf) return;
      if (e.message === 'bridge') {
-      s.note='下载中断。请回到电脑提供的地址再点「下载全部」，已保存的页面会跳过。';
+      s.note='下载中断。请回到电脑提供的地址再点「存到 Safari」，已保存的页面会跳过。';
       cancel.abort(); return;
      }
      if (e.name === 'QuotaExceededError' || e.name === 'InvalidStateError' || e.message === 'auth' ||
@@ -281,7 +281,7 @@ $('downloads').onclick = $('transfer').onclick = () => {
  const child = window.open(target.href,'_blank');
  const note = $('transferNote');
  if (!child) {
-  const message='Safari 阻止了新标签页，请允许此地址打开弹窗再点「下载全部」。';
+  const message='Safari 阻止了新标签页，请允许此地址打开弹窗再点「存到 Safari」。';
   note.textContent=message; hint(message); return;
  }
  activeWindow=child;
@@ -339,9 +339,59 @@ $('downloads').onclick = $('transfer').onclick = () => {
  const watch = setInterval(()=>{
   if (child.closed || source!==book) {
    stop();
-   note.textContent='下载已中断，再点「下载全部」即可续传。';
+   note.textContent='下载已中断，再点「存到 Safari」即可续传。';
   }
  },2500);
  endTransfer = stop;
  window.addEventListener('message',ready);
 };
+
+// Native Safari attachment download. No fetch of the ZIP body into JS.
+let archivePoll=0;
+function stopArchivePoll() {
+ archivePoll++;
+ if ($('fileDialog').open) $('fileDialog').close();
+}
+async function requestArchive() {
+ if (!book) return;
+ const run=++archivePoll, source=book;
+ const name=$('archiveTitle'), info=$('archiveInfo'), meter=$('archiveMeter');
+ if (!$('fileDialog').open) $('fileDialog').showModal();
+ $('zipLink').hidden=$('archiveRetry').hidden=true;
+ name.textContent='电脑正在打包';
+ info.textContent=parts.length+' 节 · '+book.count.toLocaleString()+' 页 · 源文件约 '+sizeLabel(book.sourceBytes);
+ meter.hidden=false;
+ meter.max=book.count;
+ meter.value=0;
+ let first=true;
+ try {
+  while(run===archivePoll && source===book) {
+   const response=await fetch('/archive/prepare',{method:first?'POST':'GET',headers:{Authorization:'Bearer '+token},
+    credentials:'same-origin',cache:'no-store'});
+   if(!response.ok) throw new Error('network');
+   const data=await response.json();
+   if(run!==archivePoll || source!==book) return;
+   first=false;
+   meter.value=data.pages;
+   if(data.state==='ready') {
+    name.textContent='在 Safari 中确认下载';
+    info.textContent='IDW-Library.zip · '+sizeLabel(data.size)+'。若没有弹出下载提示，请点下方按钮。';
+    $('zipLink').hidden=false;
+    $('zipLink').click();
+    return;
+   }
+   if(data.state!=='building') throw new Error(data.state);
+   info.textContent=data.pages.toLocaleString()+' / '+book.count.toLocaleString()+' 页 · 请保持电脑唤醒';
+   await new Promise(resolve=>setTimeout(resolve,1300));
+  }
+ } catch(e) {
+  if (run!==archivePoll || source!==book) return;
+  name.textContent='暂时无法下载';
+  info.textContent=e.message==='error'?'请检查电脑临时磁盘空间和漫画源文件，再点重试。':'检查 Wi-Fi 和电脑共享。重新配对后可再试。';
+  meter.hidden=true;
+  $('archiveRetry').hidden=false;
+ }
+}
+$('saveFile').onclick=$('archiveRetry').onclick=requestArchive;
+$('fileClose').onclick=stopArchivePoll;
+$('fileDialog').oncancel=stopArchivePoll;

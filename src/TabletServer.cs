@@ -87,7 +87,7 @@ sealed class TabletNetwork
 
 // Book content is read-only. Only the shared page index can change.
 // Bind to a single adapter without reserving a system-wide HTTP namespace.
-sealed class TabletServer : IDisposable
+sealed partial class TabletServer : IDisposable
 {
     public const int DefaultPort = 8765;
     readonly TabletNetwork network;
@@ -251,6 +251,7 @@ sealed class TabletServer : IDisposable
             stopped = true;
             listener.Stop();
             foreach (var client in clients) client.Close();
+            CloseArchive();
         }
     }
 
@@ -315,7 +316,7 @@ sealed class TabletServer : IDisposable
                 var lines = Headers(stream);
                 if (lines == null || stopped) return;
                 var request = lines[0].Split(' ');
-                if (request.Length != 3 || (request[0] != "GET" && !(request[0] == "POST" && (request[1] == "/sync" || DevicePath(request[1])))) || request[2] != "HTTP/1.1")
+                if (request.Length != 3 || (request[0] != "GET" && !(request[0] == "HEAD" && request[1] == ArchivePath) && !(request[0] == "POST" && (request[1] == "/sync" || request[1] == "/archive/prepare" || DevicePath(request[1])))) || request[2] != "HTTP/1.1")
                 { Reply(stream, "400 Bad Request"); return; }
                 var headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
                 foreach (string line in lines.Skip(1))
@@ -333,6 +334,7 @@ sealed class TabletServer : IDisposable
                     (headers.TryGetValue("Content-Length", out var length) && length != "0"))
                 { Reply(stream, "400 Bad Request"); return; }
                 string path = request[1];
+                if (path == ArchivePath) { SendArchive(stream, headers, request[0] == "HEAD"); return; }
                 if (DevicePath(path))
                 {
                     if (request[0] == "POST") Device(stream, path, headers);
@@ -350,7 +352,8 @@ sealed class TabletServer : IDisposable
                 if (!headers.TryGetValue("Authorization", out var auth) || auth != "Bearer " + token)
                 { Reply(stream, "401 Unauthorized"); return; }
                 bool preview = path.StartsWith("/preview/", StringComparison.Ordinal);
-                if (path == "/sync" && request[0] == "POST") Move(stream, headers);
+                if (path == "/archive/prepare") ArchiveStatus(stream, request[0] == "POST");
+                else if (path == "/sync" && request[0] == "POST") Move(stream, headers);
                 else if (path == "/sync") Reply(stream, "200 OK", "application/json", Progress());
                 else if (path == "/book") Reply(stream, "200 OK", "application/json; charset=utf-8", catalog);
                 else if (path == "/position")
@@ -364,13 +367,7 @@ sealed class TabletServer : IDisposable
                     try
                     {
                         if (stopped) return;
-                        image = preview ? null : TabletJpeg.Read(pages[page]);
-                        if (image == null)
-                        {
-                            var jpeg = new JpegBitmapEncoder { QualityLevel = preview ? 78 : 93 };
-                            jpeg.Frames.Add(BitmapFrame.Create(pages[page].Load(preview ? 768 : 0)));
-                            using (var data = new MemoryStream()) { jpeg.Save(data); image = data.ToArray(); }
-                        }
+                        image = RenderTabletPage(page, preview);
                     }
                     catch (Exception) { Reply(stream, "500 Page Unavailable"); return; }
                     finally { renders.Release(); }
@@ -388,6 +385,15 @@ sealed class TabletServer : IDisposable
             client.Close();
             lock (clients) clients.Remove(client);
         }
+    }
+
+    byte[] RenderTabletPage(int page, bool preview)
+    {
+        var image = preview ? null : TabletJpeg.Read(pages[page]);
+        if (image != null) return image;
+        var jpeg = new JpegBitmapEncoder { QualityLevel = preview ? 78 : 93 };
+        jpeg.Frames.Add(BitmapFrame.Create(pages[page].Load(preview ? 768 : 0)));
+        using (var data = new MemoryStream()) { jpeg.Save(data); return data.ToArray(); }
     }
 
     string Pair(string pin)

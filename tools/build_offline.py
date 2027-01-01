@@ -22,7 +22,7 @@ def build():
     html = html.replace('IDW漫画阅读器</title>', 'IDW漫画阅读器 · 离线版</title>')
     html = html.replace('<meta name="apple-mobile-web-app-capable" content="yes">', '')
     html = html.replace('const portable = false;', 'const portable = true;')
-    html = html.replace('/* Offline module */', storage + source('Portable.js'))
+    html = html.replace('/* Offline module */', storage + source('FileReader.js') + source('Portable.js'))
     html = html.replace('<p id="message"', '<button type="button" id="importNow" class="primary" hidden></button>\n  <p id="message"')
     html = html.replace('class="offlineHelp"', 'id="offlineHelp" class="offlineHelp"')
     # Never ask for pairing credentials on the public site or ship the LAN login client.
@@ -32,8 +32,9 @@ def build():
         j = html.index(end, i + len(start))
         html = html[:i] + replacement + html[j:]
 
-    omit('<h1>连接电脑书库', '<button type="button" id="importNow"',
+    omit('<h1>连接电脑书库', '<button id="selectZip"',
          '<h1>Safari 离线版</h1><p>正在打开本机书库…</p>\n  ')
+    omit(' <dialog id="fileDialog"', ' <dialog id="offline"')
     omit("async function api(", "// Only an explicit tap")
     omit("function disconnect(note)", "function failed(e)")
     omit("// The long-lived cookie", "function hint(")
@@ -50,12 +51,15 @@ def build():
                         "if (location.hash || location.pathname.endsWith('/download.html')) "
                         "history.replaceState(null,'',new URL('./',location.href).pathname);")
     assert 'downloadAll===true' in html and "new URL('./',location.href).pathname" in html
+    html = html.replace('<button id="saveFile" class="primary">', '<button id="saveFile" class="primary" hidden>')
+    assert 'id="zipPicker"' in html and "function loadArchive(" in html and "requestArchive()" not in html
     page = html.encode('utf-8')
     version = hashlib.sha256(page).hexdigest()
     worker = source('OfflineWorker.js').replace('__SHELL_VERSION__', version)
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / 'index.html').write_bytes(page)
     (OUT / 'download.html').write_bytes(page)
+    (OUT / 'files.html').write_bytes(page)
     (OUT / 'sw.js').write_bytes(worker.encode('utf-8'))
     print(f'Offline reader {version[:12]} built in {OUT}')
 
