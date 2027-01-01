@@ -94,6 +94,15 @@ dialog .row{justify-content:flex-end;padding:0}
 .offlineHelp{margin:14px 8px 4px}
 #eraseShelf{color:var(--red);font-size:14px;width:100%}
 #list .saved small::before{content:"已下载 · ";color:var(--blue)}
+#fileDialog{width:min(93%,430px);max-height:90dvh;overflow:auto}
+#fileDialog .row{justify-content:space-between;margin-bottom:15px}
+#fileDialog p,#archiveInfo{margin:12px 0;line-height:1.6}
+#archiveMeter{accent-color:var(--blue);height:12px;width:100%}
+#fileReader{color:var(--blue);display:block;padding:12px 0}
+#zipLink{display:block;padding:13px;border-radius:10px;text-align:center;text-decoration:none;font-weight:700}
+#pickOther{margin:8px 14px 0}
+#selectZip{min-height:54px}
+@media(max-width:620px){#saveFile:not([hidden])+#downloads{display:none}#saveFile{padding:0 9px}}
 </style>
 </head>
 <body>
@@ -101,6 +110,8 @@ dialog .row{justify-content:flex-end;padding:0}
  <form id="login">
   <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="var(--red)" d="M0 2L14 7V30L4 22Z"/><path fill="var(--blue)" d="M18 7L32 2L28 22L18 30Z"/><path fill="var(--panel)" d="M21 9L26 7L24 16L23 14L21 17Z"/></svg>IDW漫画阅读器</div>
   <h1>Safari 离线版</h1><p>正在打开本机书库…</p>
+  <button id="selectZip" type="button" class="primary" hidden>从“文件”打开 ZIP</button>
+  <input type="file" id="zipPicker" hidden>
   <button type="button" id="importNow" class="primary" hidden></button>
   <p id="message" role="status"></p>
  </form>
@@ -109,7 +120,8 @@ dialog .row{justify-content:flex-end;padding:0}
  <header>
   <button id="menu" class="pill">☰ 目录</button>
   <strong id="title"></strong>
-  <button id="downloads" class="primary">↓ 下载全部</button>
+  <button id="saveFile" class="primary" hidden>↓ 存到文件</button>
+  <button id="downloads" class="pill">存到 Safari</button>
   <button id="spread">双页</button>
   <button id="scale" class="pill">整页</button>
  </header>
@@ -127,6 +139,7 @@ dialog .row{justify-content:flex-end;padding:0}
    <div class="row"><b>阅读目录</b><button id="close">关闭 ×</button></div>
    <input type="search" id="search" placeholder="搜索期号、系列或阶段" aria-label="搜索目录">
    <button id="shelfOpen" class="pill"><span>离线书库</span><span id="offlineSummary">下载管理 ›</span></button>
+   <button id="pickOther" class="pill" hidden>从“文件”打开 ZIP</button>
    <div class="row tabs">
     <button id="all">全部</button><button id="series">同系列</button><button id="peers">同期故事</button>
    </div>
@@ -150,7 +163,7 @@ dialog .row{justify-content:flex-end;padding:0}
    <button id="saveAll" class="primary" disabled>下载全部</button>
    <button id="saveIssue" class="pill" disabled>只下载当前章节</button>
   </div>
-  <p id="offlineHelp" class="offlineHelp">仅缓存本章时，需要保留当前标签页。要关掉 Safari 后继续读，请点「下载全部」。</p>
+  <p id="offlineHelp" class="offlineHelp">仅缓存本章时，需要保留当前标签页。要存进 iPad 的“文件”App，请点顶栏「存到文件」。</p>
   <button id="eraseShelf" disabled>清除此地址的本机缓存</button>
  </dialog>
  <dialog id="jump">
@@ -165,6 +178,7 @@ const pages = $('pages'), app = $('app'), bar = $('progress');
 const read = (kind,key) => { try { return window[kind].getItem(key); } catch { return null; } };
 const store = (kind,key,value) => { try { window[kind].setItem(key,value); } catch {} };
 const portable = true;
+let fileSource=null;
 let scan = location.hash.slice(1), hintDevice = '';
 if (location.hash || location.pathname.endsWith('/download.html')) history.replaceState(null,'',new URL('./',location.href).pathname);
 let book, parts, chapter, page, width = 1, gen = 0, undoPage, hintTimer, tab, follow, key;
@@ -269,17 +283,17 @@ function drawShelf() {
  $('transfer').disabled = s.active || s.erasing;
 
  $('downloads').classList.toggle('done',portable && done);
- $('downloads').classList.toggle('primary',!portable);
- $('downloads').classList.toggle('pill',portable);
+ $('downloads').classList.remove('primary');
+ $('downloads').classList.add('pill');
  $('downloads').textContent = done ? '✓ 已下载' : s.active ? '↓ '+pct+'%' : n ? '↓ 续传' : '↓ 下载';
  $('offlineSummary').textContent = !s.ready ? '查看状态' : done ? '✓ 已全部下载' :
   s.active ? '下载中 '+pct+'%' : n ? n+' 页已下载' : '下载全部 ›';
  if (!portable) {
   $('downloads').textContent = activeWindow && !activeWindow.closed ? '打开离线版 ↗' :
-   completedHere ? '✓ 离线版' : '↓ 下载全部';
+   completedHere ? '✓ 离线版' : '存到 Safari';
   $('downloads').disabled=!!s.erasing;
   $('offlineSummary').textContent = n ? '本页缓存 '+n+' 页 ›' : '下载管理 ›';
-  $('transfer').textContent = $('downloads').textContent;
+  $('transfer').textContent = activeWindow ? '打开离线版 ↗' : '下载全部到 Safari';
  }
  if (!$('offline').open) return;
  $('shelfName').textContent = book.name+' · '+parts.length+' 节';
@@ -363,7 +377,7 @@ async function download(onlyChapter) {
     catch(e) {
      if (cancel.signal.aborted || s !== shelf) return;
      if (e.message === 'bridge') {
-      s.note='下载中断。请回到电脑提供的地址再点「下载全部」，已保存的页面会跳过。';
+      s.note='下载中断。请回到电脑提供的地址再点「存到 Safari」，已保存的页面会跳过。';
       cancel.abort(); return;
      }
      if (e.name === 'QuotaExceededError' || e.name === 'InvalidStateError' || e.message === 'auth' ||
@@ -431,6 +445,96 @@ $('eraseShelf').onclick = async () => {
  finally { s.erasing=false; refreshDownloads(); }
 };
 
+// The picker grants access to one File for this tab. Keep the index in
+// memory and read only requested JPEG ranges. No IndexedDB import.
+const fileCrcTable=Uint32Array.from({length:256},(_,n)=>{
+ for(let j=0;j<8;j++) n=(n>>>1)^((n&1)?0xedb88320:0);
+ return n>>>0;
+});
+function checkCrc(data,expected) {
+ let value=0xffffffff;
+ for(let i=0;i<data.length;i++) value=fileCrcTable[(value^data[i])&255]^(value>>>8);
+ if (((~value)>>>0)!==expected) throw new Error('校验未通过，请确认 ZIP 已下载完整。');
+}
+async function loadArchive(file) {
+ const bad='请选择阅读器生成的 IDW-Library.zip 原文件，无需解压。';
+ if (!file || !Number.isSafeInteger(file.size) || file.size<100) throw new Error(bad);
+ const tail=new DataView(await file.slice(file.size-62).arrayBuffer());
+ if(tail.byteLength!==62 || tail.getUint32(0,true)!==0x06054b50 || tail.getUint16(20,true)!==40)
+  throw new Error(bad);
+ const tag=new TextDecoder().decode(new Uint8Array(tail.buffer,22,40));
+ if(!/^IDWREAD1[0-9A-F]{32}$/.test(tag)) throw new Error(bad);
+ const start=parseInt(tag.slice(8,24),16), length=parseInt(tag.slice(24,32),16);
+ if(!Number.isSafeInteger(start) || start<48 || length<20 || length>64*1024*1024 || start+length>file.size-62)
+  throw new Error(bad);
+ const raw=new Uint8Array(await file.slice(start,start+length).arrayBuffer());
+ checkCrc(raw,parseInt(tag.slice(32),16));
+ const {book:info,pages:rows}=JSON.parse(new TextDecoder().decode(raw));
+ if(!validLibrary(info) || !Array.isArray(rows) || rows.length!==info.count) throw new Error(bad);
+ let last=0;
+ for (const row of rows) {
+  if (!Array.isArray(row) || row.length!==3 || !row.every(Number.isSafeInteger)) throw new Error(bad);
+  const [offset,bytes,crc]=row;
+  if (offset<last+30 || bytes<4 || bytes>128*1024*1024 || offset+bytes>start ||
+      crc<0 || crc>0xffffffff) throw new Error(bad);
+  last=offset+bytes;
+ }
+ return {info,rows,file};
+}
+async function filePage(n) {
+ const {rows,file}=fileSource;
+ const [offset,length,crc]=rows[n];
+ const bytes=new Uint8Array(await file.slice(offset,offset+length).arrayBuffer());
+ if(bytes.length!==length || bytes[0]!==255 || bytes[1]!==216) throw new Error('image');
+ checkCrc(bytes,crc);
+ return new Blob([bytes],{type:'image/jpeg'});
+}
+function chooseArchive() {
+ if(shelf?.active || transferPort) {hint('请先完成下载，或另外打开文件阅读页。');return;}
+ const picker=$('zipPicker');
+ picker.value='';
+ picker.click();
+}
+function setupFiles() {
+ $('selectZip').hidden=false;
+ $('selectZip').onclick=chooseArchive;
+ $('pickOther').hidden=false;
+ $('pickOther').onclick=chooseArchive;
+ $('zipPicker').onchange=async event=>{
+  const file=event.target.files?.[0];
+  if(!file) return;
+  const action=$('selectZip');
+  action.disabled=true;
+  action.textContent='正在核对书库…';
+  try {
+   const next=await loadArchive(file);
+   if (transferPort || shelf?.active) return;
+   ++gen;
+   release();
+   unmountShelf();
+   if ($('jump').open) $('jump').close();
+   $('message').textContent='';
+   $('shade').hidden=true;
+   $('search').value='';
+   $('list').replaceChildren();
+   app.classList.remove('clean');
+   page=chapter=undefined;
+   travel=1;
+   fileSource=next;
+   $('shelfOpen').hidden=true;
+   $('downloads').textContent='打开 ZIP';
+   $('downloads').disabled=false;
+   $('downloads').onclick=chooseArchive;
+   $('downloads').className='pill';
+   $('pickOther').textContent='打开其他 ZIP';
+   await enterLibrary(next.info,false);
+   hint('文件直读 · '+parts.length+' 节 · '+book.count.toLocaleString()+' 页');
+  } catch (e) {
+   const message=e?.message?.startsWith('校验')?e.message:'请选择已完整下载的 IDW-Library.zip，无需解压。';
+   if (app.hidden) $('message').textContent=message; else alert(message);
+  } finally { action.disabled=false; action.textContent='从“文件”打开 ZIP'; }
+ };
+}
 // This file replaces the LAN sender in the standalone site build.
 let transferPort = null, requestSerial = 0, shellReady = false;
 const waiting = new Map();
@@ -473,7 +577,7 @@ function portableStatus(s,done) {
   s.active ? '正在下载 '+Math.floor(s.saved.size*100/s.count)+'%' : '已下载 '+s.saved.size+' 页';
  $('shelfNote').textContent = s.note || (done ? '全部章节已在这台设备上。' :
   s.active ? '保存到这台设备。请保持电脑唤醒、Safari 在前台，下载完成前保留两个标签页。' :
-  '回到电脑提供的地址点「下载全部」即可补齐缺页。');
+  '回到电脑提供的地址点「存到 Safari」即可补齐缺页。');
  $('offlineHelp').textContent = shellReady ?
   '把本页加入 Safari 个人收藏。断网后从同一浏览器的收藏打开。清除网站数据会删除书库。' :
   '离线启动尚未就绪，请联网重新打开本网址，检查 Safari 是否允许保存网站数据。';
@@ -493,8 +597,10 @@ async function enterLibrary(data,receiving) {
  parts=book.parts;
  key='idw.progress.'+book.id;
  follow=read('localStorage',key+'.route')==='series' && !!parts[0].series;
- await mountShelf(data);
- if (!shelf.ready) throw new Error(shelf.note);
+ if (!fileSource) {
+  await mountShelf(data);
+  if (!shelf.ready) throw new Error(shelf.note);
+ }
  if (receiving) {
   const text=JSON.stringify(data);
   store('localStorage',manifestKey,text);
@@ -534,6 +640,8 @@ async function checkShell() {
 }
 async function openPortable() {
  $('login').onsubmit=e=>e.preventDefault();
+ $('saveFile').hidden=true;
+ setupFiles();
  const heading=$('login').querySelector('h1'), intro=$('login').querySelector('p');
  const action=$('importNow'), note=$('message');
  const query=new URLSearchParams(scan), nonce=query.get('receive');
@@ -545,16 +653,25 @@ async function openPortable() {
  const linked=window.opener && /^[0-9a-f]{32}$/.test(nonce);
  const checked=checkShell();
  const problem=e=>{note.textContent=e.message || '无法读取本机书库，请检查 Safari 的网站存储设置。';};
+ if (location.pathname.endsWith('/files.html')) {
+  heading.textContent='打开本机书库';
+  intro.textContent='在「文件」中选择 IDW-Library.zip。无需解压，按页读取，不上传漫画。';
+  note.textContent='正在检查离线启动…';
+  shellReady=await checked;
+  note.textContent=shellReady?'可收藏本页。每次重新打开时选择一次 ZIP。':'当前可读本地文件。联网打开一次可启用离线启动。';
+  return;
+ }
  if (!linked) {
   shellReady=await checked;
   if (validLibrary(saved)) {
    try { await enterLibrary(saved,false); } catch(e) { problem(e); }
   } else {
-   intro.textContent='在同一台 iPad 的普通 Safari 里打开电脑提供的局域网地址。点顶部的「下载全部」，自动保存整套书库。';
+   intro.textContent='选择电脑阅读器生成的 ZIP 直接阅读。也可从电脑的局域网页面下载至 Safari。';
    note.textContent=shellReady ? '离线启动已就绪，等待下载书库。' : '请保持联网，允许使用网站数据后重新打开。';
   }
   return;
  }
+ $('selectZip').hidden=true;
  intro.textContent='等候局域网站点的书库清单…';
  const timeout=setTimeout(()=>{ note.textContent='未连接原标签页。请允许弹出窗口，并从局域网页面重试。'; },18000);
  const hello=event=>{
@@ -633,7 +750,7 @@ function loadPage(n,cache=frames) {
  entry.ready = (async () => {
   try {
    const path = cache === previews ? '/preview/' : '/page/';
-   const local = cache === frames && stored(n) ? await offlinePage(n) : null;
+   const local = fileSource ? await filePage(n) : cache === frames && stored(n) ? await offlinePage(n) : null;
    if (abort.signal.aborted) throw new Error('cancelled');
    if (portable && !local) throw new Error('missing');
    const blob = local || await (await api(path+n,null,abort.signal)).blob();
@@ -680,7 +797,7 @@ function saveMode() {
 }
 function failed(e) {
 
- const msg = portable ? '这页还未导入。请在目录中选已保存的章节，或回到电脑提供的地址点「下载全部」补齐。' : shelf?.saved.size && !stored(page) ? '本页尚未下载。请打开目录选择已下载的章节，或重新连接电脑。' : e.message === 'limit' ? '尝试次数过多，请一分钟后再试。' :
+ const msg = fileSource ? '文件暂时无法读取。请检查下载是否完成，或重新选择 ZIP。' : portable ? '这页还未导入。请在目录中选已保存的章节，或回到电脑提供的地址点「下载全部」补齐。' : shelf?.saved.size && !stored(page) ? '本页尚未下载。请打开目录选择已下载的章节，或重新连接电脑。' : e.message === 'limit' ? '尝试次数过多，请一分钟后再试。' :
   e.message === 'read' ? '这一页暂时无法读取，请重试或翻页。' : '无法连接电脑。请检查 Wi-Fi，并确认电脑保持唤醒且共享已开启。';
  if (app.hidden) $('message').textContent = msg;
  else { app.classList.remove('clean'); $('error').textContent = msg; $('problem').hidden = false; }
@@ -900,7 +1017,7 @@ pages.addEventListener('touchend',e => {
 },{passive:true});
 pages.onclick = () => { app.classList.toggle('clean'); $('hint').hidden = true; };
 document.addEventListener('keydown',e => {
- if (app.hidden || e.altKey || e.ctrlKey || e.metaKey || $('jump').open || $('offline').open) return;
+ if (app.hidden || e.altKey || e.ctrlKey || e.metaKey || $('jump').open || $('offline').open || $('fileDialog')?.open) return;
  if (!$('shade').hidden) { if (e.key === 'Escape') $('shade').hidden = true; return; }
  if (e.target === bar) return;
  const k = e.key.toLowerCase();
