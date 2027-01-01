@@ -64,7 +64,7 @@ async function mountShelf(data) {
   s.ready = true;
  } catch(e) {
   s.note = e.message === 'library' ? '电脑未能核对书库，请检查源文件。' :
-   '无法使用浏览器存储。请使用普通 Safari 标签页并允许保存网站数据。';
+   '无法使用浏览器存储。请使用普通标签页并允许保存网站数据。';
  }
  drawShelf();
 }
@@ -169,7 +169,7 @@ async function savePage(s,n,signal) {
 }
 async function download(onlyChapter) {
  const s = shelf;
- if (!s?.ready || s.active || s.erasing || !chapter || (portable && !transferPort)) return;
+ if (!s?.ready || s.active || s.erasing || !chapter || (portable && !transferPort && !(s.fromZip && fileSource))) return;
  // LAN writes only explicitly requested temporary chapters. The standalone reader owns full downloads.
  if (!portable && !onlyChapter) return;
  const first = chapter.start;
@@ -199,7 +199,7 @@ async function download(onlyChapter) {
      }
      if (attempt === 2) {
       if (e.message === 'read' || e.message === 'image') { failures++; break; }
-      s.note = '连接中断，下载已暂停。连接电脑后点继续下载。';
+      s.note = s.fromZip ? '无法读取 ZIP。检查文件是否完整，再点继续缓存。' : '连接中断，下载已暂停。连接电脑后点继续下载。';
       cancel.abort(); return;
      }
      await new Promise(resolve=>setTimeout(resolve,600*(attempt+1)));
@@ -253,6 +253,15 @@ $('eraseShelf').onclick = async () => {
   s.saved.clear();
   s.bytes=0;
   s.note='本机离线页已移除。';
+  if (portable && s.fromZip) {
+   try {
+    const entry=await recentZip();
+    if(sameBook(entry?.book,book)) await recentZip(null);
+    const prior=JSON.parse(read('localStorage',manifestKey));
+    if(sameBook(prior,book)) localStorage.removeItem(manifestKey);
+   } catch {}
+   if(!fileSource) location.reload();
+  }
  } catch { s.note='未能移除离线页，请稍后重试。'; }
  finally { s.erasing=false; refreshDownloads(); }
 };

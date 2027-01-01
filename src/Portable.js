@@ -3,6 +3,7 @@ let transferPort = null, requestSerial = 0, shellReady = false;
 const waiting = new Map();
 const manifestKey = 'idw.portable.library.v1';
 function receivePage(n,signal) {
+ if (shelf?.fromZip && fileSource) return readZipBytes(fileSource,n);
  return new Promise((resolve,reject)=>{
   if (!transferPort || signal.aborted) return reject(new Error('bridge'));
   const request = ++requestSerial;
@@ -31,6 +32,8 @@ function validLibrary(data) {
  return i===data.count;
 }
 function portableStatus(s,done) {
+ if (s.fromZip) return zipStatus(s,done);
+ $('zipResume').hidden=true;
  $('offlineTitle').textContent = '本机书库';
  $('eraseShelf').textContent = '移除此书库的离线页';
  $('saveIssue').hidden = true;
@@ -47,6 +50,12 @@ function portableStatus(s,done) {
 }
 function finishImport(s) {
  if (s.saved.size!==s.count) return;
+ if (s.fromZip) {
+  fileSource=null;
+  $('zipPicker').value='';
+  $('retry').textContent='重试';
+  $('retry').onclick=sharedRetry;
+ }
  if ($('problem').hidden===false && stored(page)) show(page,true);
  s.note='';
  drawShelf();
@@ -55,14 +64,19 @@ function finishImport(s) {
  transferPort = null;
  hint(shellReady ? '离线就绪 · 请收藏本页' : '书页已保存，请检查离线启动状态');
 }
-async function enterLibrary(data,receiving) {
+async function enterLibrary(data,receiving,zip=null) {
  book=data;
  parts=book.parts;
  key='idw.progress.'+book.id;
  follow=read('localStorage',key+'.route')==='series' && !!parts[0].series;
- if (!fileSource) {
+ if (!fileSource || zip) {
   await mountShelf(data);
   if (!shelf.ready) throw new Error(shelf.note);
+  if(zip) {
+   shelf.fromZip=true;
+   shelf.sourceBytes=zip.size;
+   drawShelf();
+  }
  }
  if (receiving) {
   const text=JSON.stringify(data);
@@ -93,9 +107,21 @@ async function checkShell() {
    if (!existing?.active) await navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'});
    const reg=await navigator.serviceWorker.ready;
    if (!reg.active || reg.scope!==new URL('./',location.href).href) return false;
-   const {port1,port2}=new MessageChannel();
-   const verified=new Promise(resolve=>port1.onmessage=e=>{port1.close(); resolve(e.data===true);});
-   reg.active.postMessage('check',[port2]);
+   // An older worker may already cover this origin but not the new launch URL.
+   // Verify the actual route before claiming it will work without a network.
+   const probe=worker=>new Promise(resolve=>{
+    const {port1,port2}=new MessageChannel();
+    const stop=ok=>{clearTimeout(timer);port1.close();resolve(ok);};
+    const timer=setTimeout(()=>stop(false),1200);
+    port1.onmessage=e=>stop(e.data===true);
+    worker.postMessage(libraryLaunch?'check-library':'check',[port2]);
+   });
+   const first=reg.active;
+   if(await probe(first)) return true;
+   if (!libraryLaunch) return false;
+   await reg.update();
+   for(let i=0;i<30 && reg.active===first;i++) await new Promise(r=>setTimeout(r,180));
+   const verified=reg.active && await probe(reg.active);
    return verified;
   };
   return await Promise.race([ready(),new Promise(resolve=>setTimeout(()=>resolve(false),12000))]);
@@ -109,22 +135,21 @@ async function openPortable() {
  const action=$('importNow'), note=$('message');
  const query=new URLSearchParams(scan), nonce=query.get('receive');
  const direct=query.get('all')==='1';
- heading.textContent='Safari 离线版';
+ heading.textContent='离线阅读器';
  intro.textContent='正在检查离线启动组件…';
  let saved=null;
  try { saved=JSON.parse(read('localStorage',manifestKey)); } catch {}
  const linked=window.opener && /^[0-9a-f]{32}$/.test(nonce);
  const checked=checkShell();
  const problem=e=>{note.textContent=e.message || '无法读取本机书库，请检查 Safari 的网站存储设置。';};
- if (location.pathname.endsWith('/files.html')) {
-  heading.textContent='打开本机书库';
-  intro.textContent='在「文件」中选择 IDW-Library.zip。无需解压，按页读取，不上传漫画。';
-  note.textContent='正在检查离线启动…';
-  shellReady=await checked;
-  note.textContent=shellReady?'可收藏本页。每次重新打开时选择一次 ZIP。':'当前可读本地文件。联网打开一次可启用离线启动。';
+ if (libraryLaunch || location.pathname.endsWith('/files.html')) {
+  await restoreZip(checked,saved);
   return;
  }
  if (!linked) {
+  let recent=null;
+  try {recent=await recentZip();} catch {}
+  if(!validLibrary(saved) && recent && validLibrary(recent.book)) { await restoreZip(checked,saved); return; }
   shellReady=await checked;
   if (validLibrary(saved)) {
    try { await enterLibrary(saved,false); } catch(e) { problem(e); }
@@ -161,7 +186,7 @@ async function openPortable() {
   note.textContent='正在检查离线启动…';
   checked.then(ok=>{
    shellReady=ok;
-   if (!ok) {note.textContent='无法启用离线启动。请使用普通 Safari 窗口，保持联网后从局域网页面重试。';return;}
+   if (!ok) {note.textContent='无法启用离线启动。请使用普通浏览器窗口，保持联网后从局域网页面重试。';return;}
    note.textContent='正在准备下载，请保留两个标签页。';
    action.textContent=saved && !sameEdition?'切换书库并下载':'继续下载';
    action.onclick=async()=>{

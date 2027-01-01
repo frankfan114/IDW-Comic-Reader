@@ -19,7 +19,7 @@ self.addEventListener('activate',event=>event.waitUntil((async()=>{
  await self.clients.claim();
 })()));
 self.addEventListener('message',event=>{
- if(event.data==='check' && event.ports[0]) event.waitUntil((async()=>{
+ if((event.data==='check' || event.data==='check-library') && event.ports[0]) event.waitUntil((async()=>{
   const cache=await caches.open(version);
   event.ports[0].postMessage(!!(await cache.match(home)));
  })());
@@ -27,7 +27,7 @@ self.addEventListener('message',event=>{
 self.addEventListener('fetch',event=>{
  if(event.request.method!=='GET' || event.request.mode!=='navigate') return;
  const url=new URL(event.request.url); url.search=''; url.hash='';
- if(url.href!==scope && url.href!==home && url.href!==new URL('files.html',scope).href) return;
+ if(url.href!==scope && url.href!==home && url.href!==new URL('files.html',scope).href && url.href!==new URL('library.html',scope).href) return;
  event.respondWith((async()=>{
   const cache=await caches.open(version);
   return await cache.match(home) || fetch(event.request);

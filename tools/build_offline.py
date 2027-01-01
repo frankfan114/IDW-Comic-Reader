@@ -1,4 +1,4 @@
-"""Assemble the public Safari reader. Only the named files are deployable."""
+"""Assemble the public offline reader. Only the named files are deployable."""
 import hashlib
 from pathlib import Path
 
@@ -53,6 +53,24 @@ def build():
     assert 'downloadAll===true' in html and "new URL('./',location.href).pathname" in html
     html = html.replace('<button id="saveFile" class="primary">', '<button id="saveFile" class="primary" hidden>')
     assert 'id="zipPicker"' in html and "function loadArchive(" in html and "requestArchive()" not in html
+    html = html.replace('<button id="selectZip"', '''
+  <button type="button" id="grantZip" class="primary" hidden></button>
+  <button type="button" id="cacheZip" class="primary" hidden>选择 ZIP 并缓存整套</button>
+  <button type="button" id="handleZip" class="pill" hidden>记住原文件 · 无需复制</button>
+  <button id="selectZip"''')
+    html = html.replace('<button id="saveIssue"', '<button id="zipResume" class="primary" hidden>选择原 ZIP 继续缓存</button><button id="saveIssue"')
+    html = html.replace('<div class="row tabs">', '''<button id="cacheCurrent" class="pill" hidden>缓存整套，下次直接续读</button>
+   <button id="forgetZip" class="pill" hidden>取消记住此文件</button>
+   <div class="row tabs">''')
+    html = html.replace('</style>', '''#cacheCurrent,#forgetZip{margin:0 14px 8px}
+#grantZip{white-space:normal;overflow-wrap:anywhere}
+#login #message{color:var(--muted);font-size:14px}
+#login p{line-height:1.65}
+</style>''')
+    html = html.replace('Safari 离线版','离线阅读器').replace('Safari 在前台','浏览器在前台')
+    html = html.replace('普通 Safari 窗口','普通浏览器窗口').replace('Safari 个人收藏','浏览器收藏夹')
+    html = html.replace('这页还未导入。请在目录中选已保存的章节，或回到电脑提供的地址点「下载全部」补齐。','这页尚未缓存，请在离线书库中补齐缺页。')
+    assert 'id="cacheZip"' in html and 'function restoreZip(' in html
     page = html.encode('utf-8')
     version = hashlib.sha256(page).hexdigest()
     worker = source('OfflineWorker.js').replace('__SHELL_VERSION__', version)
@@ -60,6 +78,7 @@ def build():
     (OUT / 'index.html').write_bytes(page)
     (OUT / 'download.html').write_bytes(page)
     (OUT / 'files.html').write_bytes(page)
+    (OUT / 'library.html').write_bytes(page)
     (OUT / 'sw.js').write_bytes(worker.encode('utf-8'))
     print(f'Offline reader {version[:12]} built in {OUT}')
 
